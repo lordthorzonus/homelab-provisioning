@@ -1,0 +1,15 @@
+---
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: c-v53trx
+  namespace: longhorn-system
+spec:
+  name: c-v53trx
+  task: backup
+  cron: "0 0 * * *"
+  groups:
+    - default
+  retain: 2
+  concurrency: 1
+  labels: {}
