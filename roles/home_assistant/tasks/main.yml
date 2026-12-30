@@ -85,10 +85,11 @@
       - "--exclude=.cloud"
       - "--exclude=deps"
       - "--exclude=custom_components"
-      - "--exclude=home-assistant.log"
-      - "--exclude=home_assistant_v2.db"
-      - "--exclude=home_assistant_v2.db-shm"
-      - "--exclude=home_assistant_v2.db-wal"
+      # delete: true removes everything not excluded here, including Home Assistant's own state.
+      - "--exclude=home-assistant.log*"
+      - "--exclude=home-assistant_v2.db*"
+      - "--exclude=.ha_run.lock"
+      - "--exclude=backups"
       - "--exclude=www/community"
   notify: restart home assistant
 
