@@ -1,5 +1,5 @@
 ---
 - name: restart traefik
-  community.docker.docker_compose:
+  community.docker.docker_compose_v2:
     project_src: "{{ traefik_home_folder }}"
-    restarted: true
+    state: restarted

@@ -1,8 +1,8 @@
 ---
 - name: restart home assistant
-  community.docker.docker_compose:
+  community.docker.docker_compose_v2:
     project_src: "{{ home_assistant_home_folder }}"
-    restarted: true
+    state: restarted
 
 - name: reload ufw
   community.general.ufw:

@@ -41,27 +41,15 @@
     - "{{ borg_backup_config_dir }}"
     - "{{ borg_backup_state_dir }}"
 
-- name: Store the repository passphrase from 1Password
+- name: Store the repository passphrase
   ansible.builtin.copy:
-    content: "{{ lookup('community.general.onepassword', borg_backup_onepassword_item, vault=borg_backup_onepassword_vault, field=borg_backup_onepassword_field) }}"
+    content: "{{ borg_backup_passphrase }}"
     dest: "{{ borg_backup_config_dir }}/passphrase"
     owner: root
     group: root
     mode: "0600"
   no_log: true
   diff: false
-
-- name: Read the Healthchecks website from 1Password
-  ansible.builtin.set_fact:
-    borg_backup_healthchecks_url: "{{ (_named_fields + _primary_urls + _all_urls) | first | default('') }}"
-  vars:
-    # Built-in website entries live in urls, not fields, in the op v2 JSON.
-    _healthchecks_item: "{{ lookup('community.general.onepassword_raw', borg_backup_healthchecks_onepassword_item, vault=borg_backup_onepassword_vault) }}"
-    _named_fields: "{{ _healthchecks_item.get('fields', []) | selectattr('label', 'defined') | selectattr('label', 'equalto', borg_backup_healthchecks_onepassword_field) | map(attribute='value') | list }}"
-    _primary_urls: "{{ _healthchecks_item.get('urls', []) | selectattr('primary', 'defined') | selectattr('primary', 'equalto', true) | map(attribute='href') | list }}"
-    _all_urls: "{{ _healthchecks_item.get('urls', []) | map(attribute='href') | list }}"
-  when: borg_backup_healthchecks_enabled | bool
-  no_log: true
 
 - name: Require a nonempty HTTPS Healthchecks URL
   ansible.builtin.assert:

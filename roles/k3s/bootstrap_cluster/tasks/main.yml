@@ -11,12 +11,14 @@
     state: present
     definition: "{{ lookup('template', '1password-credentials-secret.yml') | from_yaml }}"
     kubeconfig: ./tmp/k3s-kubeconfig
+  no_log: true
 
 - name: Apply 1password operator token manifest
   k8s:
     state: present
     definition: "{{ lookup('template', '1password-operator-token.yml') | from_yaml }}"
     kubeconfig: ./tmp/k3s-kubeconfig
+  no_log: true
 
 - name: Apply external-secrets manifests
   shell: 'kustomize build ./../kubernetes/infra/external-secrets --enable-helm  | kubectl apply -f - --kubeconfig=./tmp/k3s-kubeconfig'

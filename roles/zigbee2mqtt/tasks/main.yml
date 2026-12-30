@@ -31,6 +31,7 @@
     mode: 0600
     owner: "{{ zigbee2mqtt_user }}"
   notify: restart zigbee2mqtt
+  no_log: true
 
 - name: Ensure Zigbee2MQTT group configuration is present
   ansible.builtin.template:
@@ -51,6 +52,6 @@
   notify: restart zigbee2mqtt
 
 - name: Ensure zigbee2mqtt is running
-  community.docker.docker_compose:
+  community.docker.docker_compose_v2:
     project_src: "{{ zigbee2mqtt_home_folder }}"
     state: present

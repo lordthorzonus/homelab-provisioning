@@ -42,24 +42,13 @@ traefik_docker_network_gateway: "{{ home_assistant_docker_network_gateway }}"
 traefik_docker_ip: "172.20.0.2"
 
 traefik_version: "v3.8.3"
-traefik_domain: "{{ vault_traefik_domain }}"
+traefik_domain: "{{ traefik_home_assistant_domain }}"
 
 lets_encrypt_use_production: true
 
 ###########################
 # Home assistant
 ###########################
-philips_hue_bridge_ip: "{{ vault_philips_hue_bridge_ip }}"
-
-home_longitude: "{{ vault_home_longitude }}"
-home_latitude: "{{ vault_home_latitude }}"
-
-netatmo_client_id: "{{ vault_netatmo_client_id }}"
-netatmo_client_secret: "{{ vault_netatmo_client_secret }}"
-
-influxdb_token: "{{ lookup('community.general.onepassword', 'influxdb', vault='homelab', field='home_assistant_token') }}"
-
-home_assistant_user_password: "{{ vault_home_assistant_user_password }}"
 home_assistant_user: home_assistant
 home_assistant_user_id: 1024
 home_assistant_user_group_id: 1004
@@ -68,7 +57,6 @@ home_assistant_version: "2026.11"
 home_assistant_docker_network: "home-assistant-network"
 home_assistant_docker_network_subnet: "172.20.0.0/16"
 home_assistant_docker_network_gateway: "172.20.0.1"
-home_assistant_domain: "{{ vault_home_assistant_domain }}"
 hacs_version: "2.0.5"
 
 home_assistant_docker_ip: "172.20.0.3"

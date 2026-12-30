@@ -14,6 +14,7 @@
     mode: 0644
     owner: "{{ ble2mqtt_user }}"
   notify: restart ble2mqtt
+  no_log: true
 
 - name: Ensure BLE2MQTT docker-compose file is present
   ansible.builtin.template:
@@ -25,6 +26,6 @@
   notify: restart ble2mqtt
 
 - name: Ensure ble2mqtt is running
-  community.docker.docker_compose:
+  community.docker.docker_compose_v2:
     project_src: "{{ ble2mqtt_home_folder }}"
     state: present

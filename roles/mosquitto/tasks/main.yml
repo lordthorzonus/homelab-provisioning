@@ -57,6 +57,7 @@
     group: home-assistant
     owner: "{{ mosquitto_user }}"
   notify: restart mosquitto
+  no_log: true
 
 - name: Recrypt mosquitto.passwd file
   shell:
@@ -65,6 +66,6 @@
   notify: restart mosquitto
 
 - name: Ensure mosquitto is running
-  community.docker.docker_compose:
+  community.docker.docker_compose_v2:
     project_src: "{{ mosquitto_home_folder }}"
     state: present

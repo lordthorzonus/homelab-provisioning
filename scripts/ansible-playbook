@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+if [ -z "${OP_SERVICE_ACCOUNT_TOKEN:-}" ]; then
+  export OP_ACCOUNT="${OP_ACCOUNT:-my.1password.com}"
+fi
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+secrets_dir="$(mktemp -d "${TMPDIR:-/tmp}/ansible-secrets.XXXXXX")"
+cleanup() {
+  rm -rf "$secrets_dir"
+}
+trap cleanup EXIT
+trap 'cleanup; exit 130' INT
+trap 'cleanup; exit 143' TERM
+
+op inject -f -i "$repo_root/group_vars/secrets.yml.tpl" -o "$secrets_dir/secrets.yml"
+chmod 600 "$secrets_dir/secrets.yml"
+ansible-playbook -e "@$secrets_dir/secrets.yml" "$@"

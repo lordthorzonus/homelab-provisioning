@@ -18,7 +18,7 @@ samba_server_string: "NAS"
 
 samba_users:
   - name: "{{ media_share_user }}"
-    password: "{{ lookup('community.general.onepassword', 'samba_share_user', field='password', vault='homelab') }}"
+    password: "{{ samba_share_user_password }}"
 
 samba_shares:
   - name: media

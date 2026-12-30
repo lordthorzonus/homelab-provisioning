@@ -32,7 +32,7 @@ traefik_docker_network_gateway: "{{ gateway_docker_network_gateway }}"
 traefik_docker_ip: "172.20.0.2"
 
 traefik_version: "v3.8.3"
-traefik_domain: "{{ vault_traefik_domain }}"
+traefik_domain: "{{ traefik_gateway_domain }}"
 
 lets_encrypt_use_production: true
 
@@ -41,12 +41,10 @@ lets_encrypt_use_production: true
 ###########################
 zigbee2mqtt_home_folder: "/home/{{ gateway_user }}/zigbee2mqtt"
 zigbee2mqtt_user: "{{ gateway_user }}"
-zigbee2mqtt_domain: "{{ vault_zigbee2mqtt_domain }}"
 zigbee2mqtt_docker_network_subnet: "{{ gateway_docker_network_subnet }}"
 zigbee2mqtt_docker_network: "{{ gateway_docker_network }}"
 zigbee2mqtt_docker_network_gateway: "{{ gateway_docker_network_gateway }}"
 zigbee2mqtt_version: "2.14.3"
-zigbee2mqtt_network_key: "{{ vault_zigbee2mqtt_network_key }}"
 
 ###########################
 # BLE2MQTT

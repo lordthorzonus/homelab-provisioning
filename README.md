@@ -1,7 +1,7 @@
 # Homelab Provisioning
 [Available ansible playbooks](#available-playbooks) • [Terraform](#terraform) • [Home Assistant](#home-assistant) • [Network](./docs/network.md) • [Kubernetes Manifests](./kubernetes) 
 
-This repository contains the ansible playbooks, terraform modules and kubernetes manifests to provision my home network environment. Ansible vault files that contain secrets haven't been committed to the public repo.
+This repository contains the ansible playbooks, terraform modules and kubernetes manifests to provision my home network environment. Secrets are read at runtime from the `homelab` vault in 1Password; nothing sensitive is committed.
 
 ## Quickstart
 
@@ -15,10 +15,11 @@ brew install kubectl
 ```
 
 ```bash
-terraform init
-terraform apply -var-file="prod.tfvars"
+export OP_ACCOUNT=my.1password.com
+./scripts/terraform init
+./scripts/terraform apply
 ansible-galaxy install -r requirements.yml
-ansible-playbook -i inventory.ini provision-homelab.yml
+./scripts/ansible-playbook -i inventory.ini playbooks/provision-homelab.yml
 ```
 
 ## Overview
@@ -36,12 +37,12 @@ See the documentation [here](./docs/network.md)
 ### Hardware
 - Intel NUC i3-8109U/16Gb RAM/480Gb running Proxmox
 - AMD Ryzen 3700 NAS running Proxmox with 21Tb of usable space
-- Raspberry PI 3b+ running Raspberry Pi OS
+- Raspberry Pi 3B running Raspberry Pi OS
 - Netgate SG-3100 with Pfsense as router/firewall/dns/vpn
 - Unifi access points and switches
 
 ## Home Assistant
-The Home Assistant instance currently runs on a VM inside a proxmox in a intel nuc, with a friend mqtt gateway running on a old Raspberry PI 3b+.
+The Home Assistant instance currently runs on a VM inside a proxmox in a intel nuc, with a friend mqtt gateway running on a old Raspberry Pi 3B.
 
 The configurations can be found [roles/home_assistant](./roles/home_assistant/files/home_assistant_config). Most of the integrations are through MQTT whenever it's available. [Overview of connections](./docs/network.md#home-assistant) 
 
@@ -83,17 +84,32 @@ InfluxDB is used for long time data storage of the sensor data.
 
 ## Terraform
 
-### Running
+Proxmox API credentials come from the `homelab` vault (`proxmox/terraform` item) and
+the SSH key from the `Private` vault (`id_rsa`). `scripts/terraform` materializes the
+key into a temporary file, exports the `TF_VAR_*` values, and then runs Terraform.
 
-Set the proxmox variables
 ```bash
-cp example.tfvars prod.tfvars
-terraform init
-terraform plan -var-file="prod.tfvars"
-terraform apply -var-file="prod.tfvars"
+export OP_ACCOUNT=my.1password.com
+./scripts/terraform init
+./scripts/terraform plan
+./scripts/terraform apply
 ```
 
 ## Ansible
+
+Ansible secrets are declared as `op://` references in `group_vars/secrets.yml.tpl` and
+resolved at run time. Always use the wrapper instead of `ansible-playbook`:
+
+```bash
+./scripts/ansible-playbook -i inventory.ini playbooks/your-playbook.yml
+```
+
+The wrapper runs `op inject` once, passes the result to Ansible as extra vars, and
+deletes the temporary file on exit. It uses `OP_SERVICE_ACCOUNT_TOKEN` when set,
+otherwise the 1Password desktop app with `OP_ACCOUNT=my.1password.com`.
+
+To change a secret, edit the item in 1Password. To add a new one, add a line to
+`group_vars/secrets.yml.tpl` and use the variable name in `group_vars` or a template.
 
 The inventory.ini is updated manually for now. So run first the terraform if you are provisioning new servers and modify inventory.ini after that. 
 

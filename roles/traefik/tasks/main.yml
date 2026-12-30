@@ -37,9 +37,10 @@
     group: docker
     mode: 0644
   notify: restart traefik
+  no_log: true
 
 - name: Ensure traefik is running
-  community.docker.docker_compose:
+  community.docker.docker_compose_v2:
     project_src: "{{ traefik_home_folder }}"
     state: present
 

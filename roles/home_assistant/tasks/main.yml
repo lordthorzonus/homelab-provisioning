@@ -20,6 +20,7 @@
     groups: docker, home-assistant
     state: present
     append: true
+  no_log: true
 
 - name: Ensure Home Assistant folder exists
   ansible.builtin.file:
@@ -97,6 +98,7 @@
     mode: 0644
     owner: "{{ home_assistant_user }}"
   notify: restart home assistant
+  no_log: true
 
 - name: Ensure correct home assistant docker-compose file is present
   ansible.builtin.template:
@@ -153,6 +155,6 @@
   with_items: " {{ old_hacs_versions['files'] }}"
 
 - name: Ensure home assistant is running
-  community.docker.docker_compose:
+  community.docker.docker_compose_v2:
     project_src: "{{ home_assistant_home_folder }}"
     state: present

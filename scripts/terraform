@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+if [ -z "${OP_SERVICE_ACCOUNT_TOKEN:-}" ]; then
+  export OP_ACCOUNT="${OP_ACCOUNT:-my.1password.com}"
+fi
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$repo_root"
+
+# The Proxmox API login lives in the homelab vault. Its title contains a slash,
+# which breaks op:// references, so reference the item by UUID.
+proxmox_item="eilt2cwee47lnyaaf4ouv6hlta"
+
+key_dir="$(mktemp -d "${TMPDIR:-/tmp}/proxmox-terraform.XXXXXX")"
+cleanup() {
+  rm -rf "$key_dir"
+}
+trap cleanup EXIT
+trap 'cleanup; exit 130' INT
+trap 'cleanup; exit 143' TERM
+
+private_key_file="$key_dir/id_rsa"
+public_key_file="$key_dir/id_rsa.pub"
+
+op read "op://Private/id_rsa/private_key" > "$private_key_file"
+chmod 600 "$private_key_file"
+op read "op://Private/id_rsa/public_key" > "$public_key_file"
+
+TF_VAR_pm_user="$(op read "op://homelab/${proxmox_item}/username")"
+TF_VAR_pm_password="$(op read "op://homelab/${proxmox_item}/password")"
+export TF_VAR_pm_user TF_VAR_pm_password
+export TF_VAR_pm_ssh_user="root"
+export TF_VAR_public_key_path="$public_key_file"
+export TF_VAR_pm_ssh_private_key_path="$private_key_file"
+
+terraform "$@"
