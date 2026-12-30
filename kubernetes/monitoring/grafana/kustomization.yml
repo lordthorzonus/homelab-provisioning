@@ -26,6 +26,9 @@ configMapGenerator:
   - name: grafana-dashboards-victoria-metrics
     files:
       - dashboards/victoria-metrics/victoria-metrics-single.json
+  - name: grafana-dashboards-home
+    files:
+      - dashboards/home/home-environment.json
 
 generatorOptions:
   annotations:

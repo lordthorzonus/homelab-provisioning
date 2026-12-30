@@ -70,6 +70,8 @@ spec:
               name: dashboards-kubernetes
             - mountPath: /var/lib/grafana/dashboards/VictoriaMetrics
               name: dashboards-victoria-metrics
+            - mountPath: /var/lib/grafana/dashboards/Home
+              name: dashboards-home
       volumes:
         - name: grafana-pv
           persistentVolumeClaim:
@@ -92,3 +94,6 @@ spec:
         - name: dashboards-victoria-metrics
           configMap:
             name: grafana-dashboards-victoria-metrics
+        - name: dashboards-home
+          configMap:
+            name: grafana-dashboards-home
