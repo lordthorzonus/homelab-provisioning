@@ -1,0 +1,15 @@
+namespace: alloy
+
+helmCharts:
+  - repo: https://grafana.github.io/helm-charts
+    name: alloy
+    namespace: alloy
+    includeCRDs: true
+    valuesFile: values.yml
+    version: "1.17.0"
+    releaseName: alloy
+
+resources:
+  - namespace.yml
+  - alloy-config.yml
+  - home-assistant-prometheus-secret.yml

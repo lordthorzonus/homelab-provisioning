@@ -1,0 +1,19 @@
+# Scraped by Alloy in the k3s cluster and stored in VictoriaMetrics.
+prometheus:
+  # Changing the namespace renames every metric and splits the stored history.
+  namespace: homeassistant
+  filter:
+    exclude_entities:
+      - camera.hot_dog_map
+      - zone.home
+      - sensor.uptime_minutes
+      - sensor.uptime
+    exclude_entity_globs:
+      - "*_measurement_sequence"
+      - "*_acceleration_*"
+    exclude_domains:
+      - light
+      - plant
+      - scene
+      - automation
+      - group

@@ -39,12 +39,14 @@
     group: home-assistant
     mode: 0755
 
+# The UI script editor owns this file; only create it when missing. The `script`
+# package needs a mapping, so an empty file or a list fails to load.
 - name: Ensure Home Assistant scripts.yaml exists
-  ansible.builtin.file:
-    path: "{{ home_assistant_home_folder }}/config/scripts.yaml"
-    state: touch
+  ansible.builtin.copy:
+    dest: "{{ home_assistant_home_folder }}/config/scripts.yaml"
+    content: "{}\n"
+    force: false
     owner: "{{ home_assistant_user }}"
-    access_time: preserve
     group: home-assistant
     mode: 0755
 

@@ -1,0 +1,5 @@
+# Alloy discovers scrape targets from pod annotations, not Service annotations.
+prometheusScrape: false
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "8080"

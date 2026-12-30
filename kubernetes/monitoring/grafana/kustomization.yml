@@ -6,4 +6,28 @@ resources:
   - deployment.yml
   - service.yml
   - ingress.yml
-  - datasources-secret.yml
+
+configMapGenerator:
+  - name: grafana-provisioning-datasources
+    files:
+      - provisioning/datasources.yml
+  - name: grafana-provisioning-dashboards
+    files:
+      - provisioning/dashboards.yml
+  - name: grafana-dashboards-node
+    files:
+      - dashboards/node/node-exporter-full.json
+  - name: grafana-dashboards-kubernetes
+    files:
+      - dashboards/kubernetes/kubernetes-global.json
+      - dashboards/kubernetes/kubernetes-namespaces.json
+      - dashboards/kubernetes/kubernetes-nodes.json
+      - dashboards/kubernetes/kubernetes-pods.json
+  - name: grafana-dashboards-victoria-metrics
+    files:
+      - dashboards/victoria-metrics/victoria-metrics-single.json
+
+generatorOptions:
+  annotations:
+    # Dashboard JSON exceeds the 256KB last-applied annotation limit of client-side apply.
+    argocd.argoproj.io/sync-options: ServerSideApply=true

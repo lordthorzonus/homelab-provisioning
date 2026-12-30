@@ -1,0 +1,33 @@
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: victoria-metrics-certificate
+  namespace: victoria-metrics
+spec:
+  commonName: victoria-metrics.lan.juusoleinonen.fi
+  secretName: victoria-metrics-certificate
+  dnsNames:
+    - victoria-metrics.lan.juusoleinonen.fi
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: victoria-metrics
+  namespace: victoria-metrics
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`victoria-metrics.lan.juusoleinonen.fi`)
+      priority: 10
+      services:
+        - name: victoria-metrics
+          port: 8428
+  tls:
+    secretName: victoria-metrics-certificate

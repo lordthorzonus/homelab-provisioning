@@ -1,0 +1,12 @@
+namespace: kube-state-metrics
+
+helmCharts:
+  - repo: https://prometheus-community.github.io/helm-charts
+    name: kube-state-metrics
+    namespace: kube-state-metrics
+    valuesFile: values.yml
+    version: "9.2.0"
+    releaseName: kube-state-metrics
+
+resources:
+  - namespace.yml

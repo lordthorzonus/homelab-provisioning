@@ -1,8 +1,6 @@
-namespace: grafana-mimir
+namespace: victoria-metrics
 resources:
   - namespace.yml
-  - mimir-config.yml
-  - mimir-minio-credentials.yml
   - pvc.yml
   - deployment.yml
   - service.yml

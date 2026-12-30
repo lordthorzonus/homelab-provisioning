@@ -7,6 +7,9 @@ metadata:
   name: grafana
   namespace: grafana
 spec:
+  # The volume is ReadWriteOnce, so the old pod must release it before the new one starts.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: grafana
@@ -55,15 +58,37 @@ spec:
             - mountPath: /etc/grafana/grafana.ini
               name: grafana-config
               subPath: grafana.ini
-            - mountPath: /var/lib/grafana/conf/provisioning/datasources
-              name: datasources
+            # The image sets GF_PATHS_PROVISIONING to /etc/grafana/provisioning.
+            - mountPath: /etc/grafana/provisioning/datasources
+              name: provisioning-datasources
+            - mountPath: /etc/grafana/provisioning/dashboards
+              name: provisioning-dashboards
+            # The directory name under /var/lib/grafana/dashboards becomes the Grafana folder name.
+            - mountPath: /var/lib/grafana/dashboards/Node
+              name: dashboards-node
+            - mountPath: /var/lib/grafana/dashboards/Kubernetes
+              name: dashboards-kubernetes
+            - mountPath: /var/lib/grafana/dashboards/VictoriaMetrics
+              name: dashboards-victoria-metrics
       volumes:
         - name: grafana-pv
           persistentVolumeClaim:
-            claimName: grafana-pvc
+            claimName: grafana-data
         - name: grafana-config
           configMap:
             name: grafana-ini
-        - name: datasources
-          secret:
-            secretName: datasources
+        - name: provisioning-datasources
+          configMap:
+            name: grafana-provisioning-datasources
+        - name: provisioning-dashboards
+          configMap:
+            name: grafana-provisioning-dashboards
+        - name: dashboards-node
+          configMap:
+            name: grafana-dashboards-node
+        - name: dashboards-kubernetes
+          configMap:
+            name: grafana-dashboards-kubernetes
+        - name: dashboards-victoria-metrics
+          configMap:
+            name: grafana-dashboards-victoria-metrics

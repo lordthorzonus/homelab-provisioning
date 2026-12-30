@@ -6,11 +6,6 @@ metadata:
   namespace: grafana
 data:
   grafana.ini: |
-    data = /var/lib/grafana/data
-    logs = /var/lib/grafana/data/log
-    plugins = /var/lib/grafana/data/plugins
-    provisioning = /var/lib/grafana/conf/provisioning
-
     [server]
     domain = "grafana.lan.juusoleinonen.fi"
     enable_gzip= true

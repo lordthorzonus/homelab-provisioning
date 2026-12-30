@@ -24,7 +24,6 @@ home_assistant_user_password: "op://homelab/wr6tkl7pydpnl3wxdcdu5iwa7q/user_pass
 
 netatmo_client_id: "op://homelab/woybk5leneflhjbpsq7g3rwgg4/username"
 netatmo_client_secret: "op://homelab/woybk5leneflhjbpsq7g3rwgg4/credential"
-influxdb_token: "op://homelab/jgh7bh6hso3n5qkizobsvqjxze/home_assistant_token"
 
 zigbee2mqtt_network_key: op://homelab/uzu2kvpkivxk4fxez4okoe5rqy/notesPlain
 samba_share_user_password: "op://homelab/3wrevyerlmruktch2whzdthyia/password"

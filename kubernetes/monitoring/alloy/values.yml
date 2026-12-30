@@ -1,0 +1,10 @@
+alloy:
+  configMap:
+    create: false
+    name: alloy-config
+    key: config.alloy
+  clustering:
+    enabled: true
+  enableReporting: false
+controller:
+  type: daemonset

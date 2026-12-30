@@ -63,16 +63,6 @@
   loop: "{{ allowed_network_sources }}"
   notify: reload ufw
 
-- name: Allow influxdb port
-  when: security_allow_influxdb_traffic | default(false)
-  community.general.ufw:
-    rule: allow
-    port: "8086"
-    proto: tcp
-    src: "{{ item }}"
-  loop: "{{ allowed_network_sources }}"
-  notify: reload ufw
-
 - name: Allow host specific rules are in place
   community.general.ufw:
     rule: "{{ item.rule }}"

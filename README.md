@@ -46,7 +46,7 @@ The Home Assistant instance currently runs on a VM inside a proxmox in a intel n
 
 The configurations can be found [roles/home_assistant](./roles/home_assistant/files/home_assistant_config). Most of the integrations are through MQTT whenever it's available. [Overview of connections](./docs/network.md#home-assistant) 
 
-InfluxDB is used for long time data storage of the sensor data.
+Sensor history is kept in [VictoriaMetrics](./kubernetes/monitoring/victoria-metrics) for five years. Alloy in the k3s cluster scrapes Home Assistant's Prometheus endpoint; metrics are prefixed with `homeassistant_`.
 
 ### Home Assistant VM
 

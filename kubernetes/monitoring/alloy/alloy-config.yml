@@ -1,0 +1,211 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alloy-config
+  namespace: alloy
+data:
+  config.alloy: |
+    logging {
+      level  = "info"
+      format = "logfmt"
+    }
+
+    prometheus.remote_write "victoria_metrics" {
+      external_labels = {
+        cluster = "homelab",
+      }
+
+      endpoint {
+        url = "http://victoria-metrics.victoria-metrics.svc.cluster.local:8428/api/v1/write"
+      }
+    }
+
+    // Alloy runs as a DaemonSet. Each pod scrapes only targets on its own node,
+    // so node-local targets are scraped exactly once without clustering.
+
+    // Pods annotated with prometheus.io/scrape=true
+    discovery.kubernetes "local_pods" {
+      role = "pod"
+
+      selectors {
+        role  = "pod"
+        field = "spec.nodeName=" + sys.env("K8S_NODE_NAME")
+      }
+    }
+
+    discovery.relabel "annotated_pods" {
+      targets = discovery.kubernetes.local_pods.targets
+
+      rule {
+        source_labels = ["__meta_kubernetes_pod_annotation_prometheus_io_scrape"]
+        regex         = "true"
+        action        = "keep"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_pod_phase"]
+        regex         = "Pending|Succeeded|Failed|Unknown"
+        action        = "drop"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_pod_container_init"]
+        regex         = "true"
+        action        = "drop"
+      }
+
+      // Discovery yields one target per declared container port. Rewriting them all to the
+      // annotated port collapses them into a single target.
+      rule {
+        source_labels = ["__address__", "__meta_kubernetes_pod_annotation_prometheus_io_port"]
+        regex         = "([^:]+)(?::\\d+)?;(\\d+)"
+        replacement   = "$1:$2"
+        target_label  = "__address__"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_pod_annotation_prometheus_io_path"]
+        regex         = "(.+)"
+        target_label  = "__metrics_path__"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_namespace"]
+        target_label  = "namespace"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_pod_name"]
+        target_label  = "pod"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_pod_container_name"]
+        target_label  = "container"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_pod_node_name"]
+        target_label  = "node"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+        regex         = "(.+);(.+)"
+        replacement   = "$1/$2"
+        target_label  = "job"
+      }
+    }
+
+    prometheus.scrape "annotated_pods" {
+      targets         = discovery.relabel.annotated_pods.output
+      scrape_interval = "60s"
+      // kube-state-metrics exports namespace/pod labels describing other pods. Keep those
+      // instead of overwriting them with the kube-state-metrics pod's own labels.
+      honor_labels = true
+      forward_to   = [prometheus.remote_write.victoria_metrics.receiver]
+    }
+
+    // Kubelet and cAdvisor on this node
+    discovery.kubernetes "local_node" {
+      role = "node"
+
+      selectors {
+        role  = "node"
+        field = "metadata.name=" + sys.env("K8S_NODE_NAME")
+      }
+    }
+
+    discovery.relabel "local_node" {
+      targets = discovery.kubernetes.local_node.targets
+
+      rule {
+        source_labels = ["__meta_kubernetes_node_name"]
+        target_label  = "node"
+      }
+    }
+
+    discovery.relabel "cadvisor" {
+      targets = discovery.relabel.local_node.output
+
+      rule {
+        target_label = "__metrics_path__"
+        replacement  = "/metrics/cadvisor"
+      }
+    }
+
+    // The k3s kubelet serves a self-signed certificate.
+    prometheus.scrape "kubelet" {
+      job_name          = "integrations/kubernetes/kubelet"
+      targets           = discovery.relabel.local_node.output
+      scheme            = "https"
+      scrape_interval   = "60s"
+      bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+
+      tls_config {
+        insecure_skip_verify = true
+      }
+
+      forward_to = [prometheus.relabel.kubelet.receiver]
+    }
+
+    prometheus.relabel "kubelet" {
+      rule {
+        source_labels = ["__name__"]
+        regex         = "up|kubelet_certificate_manager_client_expiration_renew_errors|kubelet_certificate_manager_client_ttl_seconds|kubelet_certificate_manager_server_ttl_seconds|kubelet_cgroup_manager_duration_seconds_bucket|kubelet_cgroup_manager_duration_seconds_count|kubelet_node_config_error|kubelet_node_name|kubelet_pleg_relist_duration_seconds_bucket|kubelet_pleg_relist_duration_seconds_count|kubelet_pleg_relist_interval_seconds_bucket|kubelet_pod_start_duration_seconds_bucket|kubelet_pod_start_duration_seconds_count|kubelet_pod_worker_duration_seconds_bucket|kubelet_pod_worker_duration_seconds_count|kubelet_running_container_count|kubelet_running_containers|kubelet_running_pod_count|kubelet_running_pods|kubelet_runtime_operations_errors_total|kubelet_runtime_operations_total|kubelet_server_expiration_renew_errors|kubelet_volume_stats_available_bytes|kubelet_volume_stats_capacity_bytes|kubelet_volume_stats_inodes|kubelet_volume_stats_inodes_used|kubernetes_build_info|namespace_workload_pod|rest_client_requests_total|storage_operation_duration_seconds_count|storage_operation_errors_total|volume_manager_total_volumes"
+        action        = "keep"
+      }
+
+      forward_to = [prometheus.remote_write.victoria_metrics.receiver]
+    }
+
+    prometheus.scrape "cadvisor" {
+      job_name          = "integrations/kubernetes/cadvisor"
+      targets           = discovery.relabel.cadvisor.output
+      scheme            = "https"
+      scrape_interval   = "60s"
+      bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+
+      tls_config {
+        insecure_skip_verify = true
+      }
+
+      forward_to = [prometheus.relabel.cadvisor.receiver]
+    }
+
+    // cAdvisor emits many series per container. Keep only what dashboards use,
+    // since samples are retained for five years.
+    prometheus.relabel "cadvisor" {
+      rule {
+        source_labels = ["__name__"]
+        regex         = "up|container_cpu_usage_seconds_total|container_cpu_cfs_periods_total|container_cpu_cfs_throttled_periods_total|container_memory_working_set_bytes|container_memory_rss|container_memory_cache|container_memory_swap|container_oom_events_total|container_fs_reads_bytes_total|container_fs_writes_bytes_total|container_network_receive_bytes_total|container_network_transmit_bytes_total|container_network_receive_packets_dropped_total|container_network_transmit_packets_dropped_total"
+        action        = "keep"
+      }
+
+      forward_to = [prometheus.remote_write.victoria_metrics.receiver]
+    }
+
+    // Home Assistant runs outside the cluster. Clustering makes exactly one
+    // Alloy pod scrape it instead of every DaemonSet pod.
+    remote.kubernetes.secret "home_assistant" {
+      namespace = "alloy"
+      name      = "home-assistant-prometheus"
+    }
+
+    prometheus.scrape "home_assistant" {
+      job_name = "home-assistant"
+      targets  = [{
+        "__address__" = convert.nonsensitive(remote.kubernetes.secret.home_assistant.data["host"]),
+      }]
+      scheme          = "https"
+      metrics_path    = "/api/prometheus"
+      bearer_token    = remote.kubernetes.secret.home_assistant.data["token"]
+      scrape_interval = "60s"
+
+      clustering {
+        enabled = true
+      }
+
+      forward_to = [prometheus.remote_write.victoria_metrics.receiver]
+    }

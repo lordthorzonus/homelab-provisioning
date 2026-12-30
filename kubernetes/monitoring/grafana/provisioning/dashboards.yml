@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: repository
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards
+      # Each subdirectory becomes a Grafana folder.
+      foldersFromFilesStructure: true
