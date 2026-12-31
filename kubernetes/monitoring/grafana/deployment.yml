@@ -72,6 +72,8 @@ spec:
               name: dashboards-victoria-metrics
             - mountPath: /var/lib/grafana/dashboards/Home
               name: dashboards-home
+            - mountPath: /var/lib/grafana/dashboards/Oura
+              name: dashboards-oura
       volumes:
         - name: grafana-pv
           persistentVolumeClaim:
@@ -97,3 +99,6 @@ spec:
         - name: dashboards-home
           configMap:
             name: grafana-dashboards-home
+        - name: dashboards-oura
+          configMap:
+            name: grafana-dashboards-oura
