@@ -1,0 +1,56 @@
+---
+- name: Ensure the zfs_exporter system user exists
+  ansible.builtin.user:
+    name: "{{ zfs_exporter_system_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+    home: /nonexistent
+
+- name: Create the zfs_exporter download directory
+  ansible.builtin.file:
+    path: "{{ zfs_exporter_download_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Download zfs_exporter {{ zfs_exporter_version }}
+  ansible.builtin.get_url:
+    url: "{{ _zfs_exporter_release_url }}/{{ _zfs_exporter_release }}.tar.gz"
+    dest: "{{ zfs_exporter_download_dir }}/{{ _zfs_exporter_release }}.tar.gz"
+    checksum: "sha256:{{ _zfs_exporter_release_url }}/sha256sums.txt"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install the zfs_exporter binary
+  ansible.builtin.unarchive:
+    src: "{{ zfs_exporter_download_dir }}/{{ _zfs_exporter_release }}.tar.gz"
+    dest: "{{ zfs_exporter_binary_path | dirname }}"
+    remote_src: true
+    include:
+      - "{{ _zfs_exporter_release }}/zfs_exporter"
+    extra_opts:
+      - --strip-components=1
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart zfs_exporter
+
+- name: Install the zfs_exporter service
+  ansible.builtin.template:
+    src: zfs_exporter.service.j2
+    dest: /etc/systemd/system/zfs_exporter.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart zfs_exporter
+
+- name: Ensure zfs_exporter is enabled and running
+  ansible.builtin.systemd:
+    name: zfs_exporter
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: not ansible_check_mode

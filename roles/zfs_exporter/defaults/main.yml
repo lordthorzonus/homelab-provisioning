@@ -1,0 +1,8 @@
+---
+zfs_exporter_version: "2.5.2"
+zfs_exporter_listen_address: ":9134"
+zfs_exporter_system_user: zfs-exp
+zfs_exporter_binary_path: /usr/local/bin/zfs_exporter
+zfs_exporter_download_dir: /var/cache/zfs_exporter
+# Must stay below the Alloy scrape timeout, so a slow pool returns cached data instead of timing out.
+zfs_exporter_deadline: 8s

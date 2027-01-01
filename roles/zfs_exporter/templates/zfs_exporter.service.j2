@@ -1,0 +1,43 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Prometheus ZFS Exporter
+After=network-online.target zfs.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ zfs_exporter_system_user }}
+Group={{ zfs_exporter_system_user }}
+# zpool and zfs run as this user. Read-only queries need only /dev/zfs, which is world-accessible.
+Environment=PATH=/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart={{ zfs_exporter_binary_path }} \
+    '--web.listen-address={{ zfs_exporter_listen_address }}' \
+    '--deadline={{ zfs_exporter_deadline }}' \
+    '--web.disable-exporter-metrics'
+Restart=always
+RestartSec=5
+
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+DevicePolicy=closed
+DeviceAllow=/dev/zfs rw
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

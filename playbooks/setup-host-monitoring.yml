@@ -61,3 +61,23 @@
       delay: 10
       until: "'smartctl_device_smart_status' in smartctl_exporter_metrics.content"
       changed_when: false
+
+# pve2 holds the ZFS pools. node_exporter lacks pool capacity and fragmentation.
+- name: Install ZFS pool metrics
+  hosts: nas
+  become: true
+  roles:
+    - zfs_exporter
+    - role: systemd_ip_allowlist
+      vars:
+        systemd_ip_allowlist_service: zfs_exporter
+  post_tasks:
+    - name: Check that zfs_exporter reads the pools under the sandbox
+      ansible.builtin.uri:
+        url: http://localhost:9134/metrics
+        return_content: true
+      register: zfs_exporter_metrics
+      retries: 6
+      delay: 10
+      until: "'zfs_pool_health' in zfs_exporter_metrics.content"
+      changed_when: false

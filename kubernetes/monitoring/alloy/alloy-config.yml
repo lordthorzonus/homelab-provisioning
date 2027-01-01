@@ -222,6 +222,22 @@ data:
       forward_to = [prometheus.remote_write.victoria_metrics.receiver]
     }
 
+    prometheus.scrape "zfs" {
+      job_name = "zfs"
+      targets  = [
+        { "__address__" = "192.168.5.11:9134", "instance" = "pve2" },
+      ]
+      scrape_interval = "60s"
+      // zfs_exporter returns cached data after its 8s deadline.
+      scrape_timeout = "10s"
+
+      clustering {
+        enabled = true
+      }
+
+      forward_to = [prometheus.remote_write.victoria_metrics.receiver]
+    }
+
     // Home Assistant runs outside the cluster. Clustering makes exactly one
     // Alloy pod scrape it instead of every DaemonSet pod.
     remote.kubernetes.secret "home_assistant" {
