@@ -21,7 +21,7 @@ mqtt_broker_users:
   - { username: "{{ oura_exporter_mqtt_username }}", password: "{{ oura_exporter_mqtt_password }}" }
 
 # Installed by playbooks/upgrade-k3s.yml.
-k3s_version: v1.31.14+k3s1
+k3s_version: v1.32.13+k3s1
 k3s_nodes: "{{ groups['k3s_server'] + groups['k3s_agent'] + groups['k3s_gpu'] }}"
 
 ###########################
