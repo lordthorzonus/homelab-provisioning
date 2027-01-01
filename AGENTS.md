@@ -52,7 +52,7 @@ Secret values live in 1Password. Reference them; never commit values.
 
 ## Deploying
 
-- Kubernetes: pushing to `main` deploys. ArgoCD auto-syncs every app from `main` with self-heal and pruning off, so a manual change in the cluster stays until the app's next sync, and deleting a manifest leaves the resource running until you delete it. Check an app with `kubectl --context k3s-home -n argocd get application <app>`; force a refresh with `kubectl --context k3s-home -n argocd annotate application <app> argocd.argoproj.io/refresh=normal --overwrite`.
+- Kubernetes: pushing to `main` deploys apps under `kubernetes/monitoring/` and `kubernetes/media/`: ArgoCD auto-syncs them with self-heal and pruning off, so a manual change in the cluster stays until the app's next sync, and deleting a manifest or app directory leaves its resources running until you delete them (`preserveResourcesOnDeletion`). Apps under `kubernetes/infra/` have no auto-sync: they deploy only when synced by hand. Check an app with `kubectl --context k3s-home -n argocd get application <app>`; force a refresh with `kubectl --context k3s-home -n argocd annotate application <app> argocd.argoproj.io/refresh=normal --overwrite`.
 - Hosts and VMs: nothing deploys on push. Changes apply when you run the playbook or `scripts/terraform apply`.
 
 ## Kubernetes
