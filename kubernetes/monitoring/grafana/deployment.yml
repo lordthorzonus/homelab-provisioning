@@ -74,6 +74,8 @@ spec:
               name: dashboards-home
             - mountPath: /var/lib/grafana/dashboards/Oura
               name: dashboards-oura
+            - mountPath: /var/lib/grafana/dashboards/Storage
+              name: dashboards-storage
       volumes:
         - name: grafana-pv
           persistentVolumeClaim:
@@ -102,3 +104,6 @@ spec:
         - name: dashboards-oura
           configMap:
             name: grafana-dashboards-oura
+        - name: dashboards-storage
+          configMap:
+            name: grafana-dashboards-storage
