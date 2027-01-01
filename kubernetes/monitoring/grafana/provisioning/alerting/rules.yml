@@ -3,7 +3,6 @@ apiVersion: 1
 # Each rule queries VictoriaMetrics (A) and compares the result with a threshold (C).
 # Query errors and missing data count as OK: if VictoriaMetrics stops answering,
 # MonitoringHeartbeat stops too and Home Assistant reports that monitoring is down.
-# Grafana interpolates environment variables in provisioning files, so a literal $ is written $$.
 groups:
   - orgId: 1
     name: homelab
@@ -35,7 +34,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "ZFS pool {{ $$labels.pool }} on {{ $$labels.instance }} is not ONLINE (state {{ $$values.A.Value }})."
+          summary: "ZFS pool {{ $labels.pool }} on {{ $labels.instance }} is not ONLINE (state {{ $values.A.Value }})."
       - uid: zfs-pool-almost-full
         title: ZfsPoolAlmostFull
         condition: C
@@ -44,7 +43,7 @@ groups:
             relativeTimeRange: {from: 600, to: 0}
             datasourceUid: victoria-metrics
             model:
-              expr: "max by (instance, pool) (label_replace(100 * zfs_dataset_used_bytes{type=\"filesystem\", name!~\".*/.*\"} / (zfs_dataset_used_bytes{type=\"filesystem\", name!~\".*/.*\"} + zfs_dataset_available_bytes{type=\"filesystem\", name!~\".*/.*\"}), \"pool\", \"$$1\", \"name\", \"(.*)\"))"
+              expr: "max by (instance, pool) (label_replace(100 * zfs_dataset_used_bytes{type=\"filesystem\", name!~\".*/.*\"} / (zfs_dataset_used_bytes{type=\"filesystem\", name!~\".*/.*\"} + zfs_dataset_available_bytes{type=\"filesystem\", name!~\".*/.*\"}), \"pool\", \"$1\", \"name\", \"(.*)\"))"
               instant: true
               refId: A
           - refId: C
@@ -61,7 +60,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "ZFS pool {{ $$labels.pool }} on {{ $$labels.instance }} is {{ humanize $$values.A.Value }}% full."
+          summary: "ZFS pool {{ $labels.pool }} on {{ $labels.instance }} is {{ humanize $values.A.Value }}% full."
       - uid: zfs-pool-full
         title: ZfsPoolFull
         condition: C
@@ -70,7 +69,7 @@ groups:
             relativeTimeRange: {from: 600, to: 0}
             datasourceUid: victoria-metrics
             model:
-              expr: "max by (instance, pool) (label_replace(100 * zfs_dataset_used_bytes{type=\"filesystem\", name!~\".*/.*\"} / (zfs_dataset_used_bytes{type=\"filesystem\", name!~\".*/.*\"} + zfs_dataset_available_bytes{type=\"filesystem\", name!~\".*/.*\"}), \"pool\", \"$$1\", \"name\", \"(.*)\"))"
+              expr: "max by (instance, pool) (label_replace(100 * zfs_dataset_used_bytes{type=\"filesystem\", name!~\".*/.*\"} / (zfs_dataset_used_bytes{type=\"filesystem\", name!~\".*/.*\"} + zfs_dataset_available_bytes{type=\"filesystem\", name!~\".*/.*\"}), \"pool\", \"$1\", \"name\", \"(.*)\"))"
               instant: true
               refId: A
           - refId: C
@@ -87,7 +86,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "ZFS pool {{ $$labels.pool }} on {{ $$labels.instance }} is {{ humanize $$values.A.Value }}% full."
+          summary: "ZFS pool {{ $labels.pool }} on {{ $labels.instance }} is {{ humanize $values.A.Value }}% full."
       - uid: disk-smart-failing
         title: DiskSmartFailing
         condition: C
@@ -113,7 +112,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "SMART health check failed on {{ $$labels.instance }} {{ $$labels.device }} ({{ $$labels.model_name }} {{ $$labels.serial_number }})."
+          summary: "SMART health check failed on {{ $labels.instance }} {{ $labels.device }} ({{ $labels.model_name }} {{ $labels.serial_number }})."
       - uid: nvme-critical-warning
         title: NvmeCriticalWarning
         condition: C
@@ -139,7 +138,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "NVMe critical warning {{ $$values.A.Value }} on {{ $$labels.instance }} {{ $$labels.device }} ({{ $$labels.model_name }})."
+          summary: "NVMe critical warning {{ $values.A.Value }} on {{ $labels.instance }} {{ $labels.device }} ({{ $labels.model_name }})."
       - uid: disk-errors-increasing
         title: DiskErrorsIncreasing
         condition: C
@@ -165,7 +164,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "{{ $$labels.instance }} {{ $$labels.device }} ({{ $$labels.model_name }}) has {{ $$values.A.Value }} new bad sector, media or cable errors in the last day."
+          summary: "{{ $labels.instance }} {{ $labels.device }} ({{ $labels.model_name }}) has {{ $values.A.Value }} new bad sector, media or cable errors in the last day."
       - uid: ssd-wear-low
         title: SsdWearLow
         condition: C
@@ -191,7 +190,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "{{ $$labels.instance }} {{ $$labels.device }} ({{ $$labels.model_name }}) has {{ $$values.A.Value }}% of its rated life left."
+          summary: "{{ $labels.instance }} {{ $labels.device }} ({{ $labels.model_name }}) has {{ $values.A.Value }}% of its rated life left."
       - uid: ssd-write-rate-high
         title: SsdWriteRateHigh
         condition: C
@@ -217,7 +216,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "{{ $$labels.instance }} {{ $$labels.device }} ({{ $$labels.model_name }}) wrote {{ humanize $$values.A.Value }} GB in the last day."
+          summary: "{{ $labels.instance }} {{ $labels.device }} ({{ $labels.model_name }}) wrote {{ humanize $values.A.Value }} GB in the last day."
       - uid: nvme-temperature-high
         title: NvmeTemperatureHigh
         condition: C
@@ -243,7 +242,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "{{ $$labels.instance }} {{ $$labels.device }} is at {{ $$values.A.Value }} °C."
+          summary: "{{ $labels.instance }} {{ $labels.device }} is at {{ $values.A.Value }} °C."
       - uid: disk-temperature-high
         title: DiskTemperatureHigh
         condition: C
@@ -269,7 +268,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "{{ $$labels.instance }} {{ $$labels.device }} is at {{ $$values.A.Value }} °C."
+          summary: "{{ $labels.instance }} {{ $labels.device }} is at {{ $values.A.Value }} °C."
       - uid: backup-disk-missing
         title: BackupDiskMissing
         condition: C
@@ -347,7 +346,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "{{ $$labels.instance }} does not answer metric scrapes. The host or its node_exporter is down."
+          summary: "{{ $labels.instance }} does not answer metric scrapes. The host or its node_exporter is down."
       - uid: exporter-down
         title: ExporterDown
         condition: C
@@ -373,7 +372,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "The {{ $$labels.job }} metrics on {{ $$labels.instance }} can't be scraped."
+          summary: "The {{ $labels.job }} metrics on {{ $labels.instance }} can't be scraped."
       - uid: kubernetes-node-not-ready
         title: KubernetesNodeNotReady
         condition: C
@@ -399,7 +398,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "Kubernetes node {{ $$labels.node }} is not Ready."
+          summary: "Kubernetes node {{ $labels.node }} is not Ready."
 
   # Always firing. Its notifications every 5 minutes are the heartbeat that
   # Home Assistant watches (see policies.yml).
