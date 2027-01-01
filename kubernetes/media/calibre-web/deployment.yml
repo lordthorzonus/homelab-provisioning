@@ -8,6 +8,9 @@ metadata:
   namespace: calibre-web
 spec:
   replicas: 1
+  # Two pods on the same volume could corrupt the SQLite database.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: calibre-web
