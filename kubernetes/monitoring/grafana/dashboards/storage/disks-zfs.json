@@ -13,6 +13,14 @@
     "from": "now-7d",
     "to": "now"
   },
+  "links": [
+    {
+      "title": "Backups",
+      "type": "link",
+      "url": "/d/backups",
+      "icon": "dashboard"
+    }
+  ],
   "templating": {
     "list": [
       {
@@ -2761,7 +2769,7 @@
     },
     {
       "type": "row",
-      "title": "Backup disk",
+      "title": "Collection",
       "id": 32,
       "collapsed": false,
       "gridPos": {
@@ -2773,327 +2781,9 @@
       "panels": []
     },
     {
-      "type": "stat",
-      "title": "Mounted",
-      "id": 33,
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "gridPos": {
-        "h": 5,
-        "w": 4,
-        "x": 0,
-        "y": 81
-      },
-      "description": "pve2 mounts /backups with nofail, so it boots without the disk.",
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "expr": "count(node_filesystem_size_bytes{instance=\"pve2\", mountpoint=\"/backups\"}) or vector(0)",
-          "refId": "A",
-          "legendFormat": "",
-          "format": "time_series",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "green",
-                "value": 1
-              }
-            ]
-          },
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "1": {
-                  "text": "MOUNTED",
-                  "color": "green"
-                },
-                "0": {
-                  "text": "NOT MOUNTED",
-                  "color": "red"
-                }
-              }
-            }
-          ],
-          "color": {
-            "mode": "thresholds"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "background",
-        "graphMode": "none",
-        "textMode": "auto",
-        "justifyMode": "center"
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Writable",
-      "id": 34,
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "gridPos": {
-        "h": 5,
-        "w": 4,
-        "x": 4,
-        "y": 81
-      },
-      "description": "Mounted with errors=remount-ro: a filesystem error turns it read-only.",
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "expr": "node_filesystem_readonly{instance=\"pve2\", mountpoint=\"/backups\"}",
-          "refId": "A",
-          "legendFormat": "",
-          "format": "time_series",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 1
-              }
-            ]
-          },
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "0": {
-                  "text": "READ-WRITE",
-                  "color": "green"
-                },
-                "1": {
-                  "text": "READ-ONLY",
-                  "color": "red"
-                }
-              }
-            }
-          ],
-          "color": {
-            "mode": "thresholds"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "background",
-        "graphMode": "none",
-        "textMode": "auto",
-        "justifyMode": "center"
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Free",
-      "id": 35,
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "gridPos": {
-        "h": 5,
-        "w": 4,
-        "x": 8,
-        "y": 81
-      },
-      "description": "",
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "expr": "node_filesystem_avail_bytes{instance=\"pve2\", mountpoint=\"/backups\"}",
-          "refId": "A",
-          "legendFormat": "",
-          "format": "time_series",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          },
-          "mappings": [],
-          "color": {
-            "mode": "thresholds"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "background",
-        "graphMode": "none",
-        "textMode": "auto",
-        "justifyMode": "center"
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Used",
-      "id": 36,
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "gridPos": {
-        "h": 5,
-        "w": 12,
-        "x": 12,
-        "y": 81
-      },
-      "description": "",
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "expr": "node_filesystem_size_bytes{instance=\"pve2\", mountpoint=\"/backups\"} - node_filesystem_avail_bytes{instance=\"pve2\", mountpoint=\"/backups\"}",
-          "refId": "A",
-          "legendFormat": "used",
-          "format": "time_series"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "expr": "node_filesystem_size_bytes{instance=\"pve2\", mountpoint=\"/backups\"}",
-          "refId": "B",
-          "legendFormat": "size",
-          "format": "time_series"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 0,
-            "showPoints": "never",
-            "spanNulls": true,
-            "lineInterpolation": "stepAfter",
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          },
-          "color": {
-            "mode": "palette-classic"
-          },
-          "min": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "lastNotNull"
-          ],
-          "sortBy": "Last *",
-          "sortDesc": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      }
-    },
-    {
-      "type": "row",
-      "title": "Collection",
-      "id": 37,
-      "collapsed": false,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 86
-      },
-      "panels": []
-    },
-    {
       "type": "state-timeline",
       "title": "smartctl exit status",
-      "id": 38,
+      "id": 33,
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -3102,7 +2792,7 @@
         "h": 7,
         "w": 16,
         "x": 0,
-        "y": 87
+        "y": 81
       },
       "description": "Bitmask. 0 is healthy. Bit 3 (8): disk failing. Bit 4 (16): a pre-failure attribute is at or below threshold. Bit 6 (64): errors in the device error log. Bit 7 (128): failed self-tests in the log.",
       "targets": [
@@ -3153,7 +2843,7 @@
     {
       "type": "stat",
       "title": "Exporters",
-      "id": 39,
+      "id": 34,
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -3162,7 +2852,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 87
+        "y": 81
       },
       "description": "",
       "targets": [

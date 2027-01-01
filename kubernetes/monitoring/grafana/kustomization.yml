@@ -41,6 +41,7 @@ configMapGenerator:
       - dashboards/oura/oura.json
   - name: grafana-dashboards-storage
     files:
+      - dashboards/storage/backups.json
       - dashboards/storage/disks-zfs.json
 
 generatorOptions:
