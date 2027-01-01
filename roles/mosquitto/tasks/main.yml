@@ -49,21 +49,47 @@
     owner: "{{ mosquitto_user }}"
   notify: restart mosquitto
 
-- name: Ensure correct mosquitto mosquitto.passwd file is present
-  ansible.builtin.template:
-    src: mosquitto.passwd
-    dest: "{{ mosquitto_home_folder }}/config"
-    mode: 0644
-    group: home-assistant
-    owner: "{{ mosquitto_user }}"
-  notify: restart mosquitto
-  no_log: true
+# The users are hashed in a file of their own, so the broker never reads plain-text
+# passwords, even when hashing fails.
+- name: Ensure mosquitto.passwd holds every broker user, hashed
+  block:
+    - name: Write the broker users for hashing
+      ansible.builtin.template:
+        src: mosquitto.passwd
+        dest: "{{ mosquitto_home_folder }}/config/mosquitto.passwd.new"
+        mode: "0600"
+        group: home-assistant
+        owner: "{{ mosquitto_user }}"
+      no_log: true
 
-- name: Recrypt mosquitto.passwd file
-  shell:
-    chdir: "{{ mosquitto_home_folder }}"
-    cmd: 'docker-compose run mosquitto mosquitto_passwd -U /mosquitto/config/mosquitto.passwd'
-  notify: restart mosquitto
+    # A container of its own with no network: `docker compose run` would start a second
+    # broker on the fixed IP of the running one.
+    - name: Hash the broker users' passwords
+      ansible.builtin.command:
+        cmd: >-
+          docker run --rm --network none
+          --user {{ mosquitto_user_id }}:{{ mosquitto_user_group_id }}
+          --volume {{ mosquitto_home_folder }}/config:/mosquitto/config
+          eclipse-mosquitto:{{ mqtt_mosquitto_version }}
+          mosquitto_passwd -U /mosquitto/config/mosquitto.passwd.new
+      when: not ansible_check_mode
+
+    # Hashes are salted, so this changes on every run; a reload keeps clients connected.
+    - name: Ensure the hashed mosquitto.passwd is in place
+      ansible.builtin.copy:
+        src: "{{ mosquitto_home_folder }}/config/mosquitto.passwd.new"
+        remote_src: true
+        dest: "{{ mosquitto_home_folder }}/config/mosquitto.passwd"
+        mode: "0600"
+        group: home-assistant
+        owner: "{{ mosquitto_user }}"
+      when: not ansible_check_mode
+      notify: reload mosquitto
+  always:
+    - name: Ensure no plain-text passwords are left
+      ansible.builtin.file:
+        path: "{{ mosquitto_home_folder }}/config/mosquitto.passwd.new"
+        state: absent
 
 - name: Ensure mosquitto is running
   community.docker.docker_compose_v2:

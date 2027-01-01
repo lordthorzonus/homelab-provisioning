@@ -3,3 +3,8 @@
   community.docker.docker_compose_v2:
     project_src: "{{ mosquitto_home_folder }}"
     state: restarted
+
+# Mosquitto reloads its password file on SIGHUP.
+- name: reload mosquitto
+  ansible.builtin.command:
+    cmd: docker kill --signal HUP mosquitto
