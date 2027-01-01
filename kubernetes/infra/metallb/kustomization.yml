@@ -8,3 +8,4 @@ resources:
   - l2advertisement.yml
   - bgpeer.yml
   - bgpadvertisement.yaml
+  - metrics-auth.yml

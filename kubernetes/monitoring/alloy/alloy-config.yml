@@ -98,13 +98,59 @@ data:
       }
     }
 
+    discovery.relabel "http_pods" {
+      targets = discovery.relabel.annotated_pods.output
+
+      rule {
+        source_labels = ["namespace"]
+        regex         = "metallb-system"
+        action        = "drop"
+      }
+    }
+
     prometheus.scrape "annotated_pods" {
-      targets         = discovery.relabel.annotated_pods.output
+      targets         = discovery.relabel.http_pods.output
       scrape_interval = "60s"
       // kube-state-metrics exports namespace/pod labels describing other pods. Keep those
       // instead of overwriting them with the kube-state-metrics pod's own labels.
       honor_labels = true
       forward_to   = [prometheus.relabel.unused.receiver]
+    }
+
+    // MetalLB serves metrics only over HTTPS with a self-signed certificate, and only to
+    // authorized service accounts. Scraped separately so no other pod receives the token.
+    discovery.relabel "metallb" {
+      targets = discovery.relabel.annotated_pods.output
+
+      rule {
+        source_labels = ["namespace"]
+        regex         = "metallb-system"
+        action        = "keep"
+      }
+    }
+
+    prometheus.scrape "metallb" {
+      job_name          = "metallb"
+      targets           = discovery.relabel.metallb.output
+      scheme            = "https"
+      scrape_interval   = "60s"
+      bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+
+      tls_config {
+        insecure_skip_verify = true
+      }
+
+      forward_to = [prometheus.relabel.metallb.receiver]
+    }
+
+    prometheus.relabel "metallb" {
+      rule {
+        source_labels = ["__name__"]
+        regex         = "up|metallb_.+"
+        action        = "keep"
+      }
+
+      forward_to = [prometheus.remote_write.victoria_metrics.receiver]
     }
 
     // Drops series no dashboard reads, because samples are kept for five years. Alert
