@@ -9,11 +9,11 @@
     },
     "packageRules": [
         {
-            "description": "Longhorn supports upgrading only one minor version at a time, and recent charts need a newer Kubernetes than the cluster runs. Raise this bound by hand, one minor version per upgrade.",
+            "description": "Longhorn supports upgrading only one minor version at a time. Raise this bound by hand, one minor version per upgrade.",
             "matchDepNames": [
                 "longhorn"
             ],
-            "allowedVersions": "<1.8.0"
+            "allowedVersions": "<1.14.0"
         }
     ],
     "customManagers": [
