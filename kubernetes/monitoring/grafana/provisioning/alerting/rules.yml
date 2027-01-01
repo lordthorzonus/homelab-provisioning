@@ -407,7 +407,7 @@ groups:
             relativeTimeRange: {from: 600, to: 0}
             datasourceUid: victoria-metrics
             model:
-              expr: "max(borg_backup_last_attempt_exit_code{instance=\"pve2\"})"
+              expr: "max by (target) (borg_backup_last_attempt_exit_code{instance=\"pve2\"})"
               instant: true
               refId: A
           - refId: C
@@ -424,7 +424,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "The last Borg backup of /tank on pve2 failed (exit {{ $values.A.Value }}). See /var/log/borg-backup.log."
+          summary: "The last Borg backup ({{ $labels.target }}) on pve2 failed (exit {{ $values.A.Value }}). See /var/log/borg-backup.log."
       - uid: borg-backup-overdue
         title: BorgBackupOverdue
         condition: C
@@ -433,7 +433,7 @@ groups:
             relativeTimeRange: {from: 600, to: 0}
             datasourceUid: victoria-metrics
             model:
-              expr: "(time() - max(borg_backup_last_success_timestamp_seconds{instance=\"pve2\"})) / 86400"
+              expr: "(time() - max by (target) (borg_backup_last_success_timestamp_seconds{instance=\"pve2\"})) / 86400"
               instant: true
               refId: A
           - refId: C
@@ -450,7 +450,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "The last successful Borg backup of /tank on pve2 was {{ humanize $values.A.Value }} days ago. It should run every 14 days."
+          summary: "The last successful Borg backup ({{ $labels.target }}) on pve2 was {{ humanize $values.A.Value }} days ago. It should run every 14 days."
       - uid: borg-backup-not-running
         title: BorgBackupNotRunning
         condition: C
@@ -459,7 +459,7 @@ groups:
             relativeTimeRange: {from: 600, to: 0}
             datasourceUid: victoria-metrics
             model:
-              expr: "(time() - max(borg_backup_last_run_timestamp_seconds{instance=\"pve2\"})) / 3600"
+              expr: "(time() - max by (target) (borg_backup_last_run_timestamp_seconds{instance=\"pve2\"})) / 3600"
               instant: true
               refId: A
           - refId: C
@@ -476,7 +476,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "The Borg backup script on pve2 has not run for {{ humanize $values.A.Value }} hours. It should run daily at 04:00."
+          summary: "The Borg backup script ({{ $labels.target }}) on pve2 has not run for {{ humanize $values.A.Value }} hours. It should run daily at 04:00."
       - uid: borg-backup-not-pruned
         title: BorgBackupNotPruned
         condition: C
@@ -485,7 +485,7 @@ groups:
             relativeTimeRange: {from: 600, to: 0}
             datasourceUid: victoria-metrics
             model:
-              expr: "(time() - max(borg_backup_last_prune_timestamp_seconds{instance=\"pve2\"})) / 86400"
+              expr: "(time() - max by (target) (borg_backup_last_prune_timestamp_seconds{instance=\"pve2\"})) / 86400"
               instant: true
               refId: A
           - refId: C
@@ -502,7 +502,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "Borg has not pruned old archives on pve2 for {{ humanize $values.A.Value }} days, because recent backups completed with warnings. Old archives are piling up on /backups."
+          summary: "Borg ({{ $labels.target }}) has not pruned old archives on pve2 for {{ humanize $values.A.Value }} days, because recent backups completed with warnings. Old archives are piling up."
 
   # Always firing. Its notifications every 5 minutes are the heartbeat that
   # Home Assistant and healthchecks.io watch (see policies.yml).
