@@ -1,5 +1,0 @@
-namespace: readarr
-# Retain the existing data only; the application has been decommissioned.
-resources:
-  - namespace.yml
-  - pvc.yml

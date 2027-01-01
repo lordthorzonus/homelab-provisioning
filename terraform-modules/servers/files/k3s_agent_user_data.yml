@@ -38,4 +38,4 @@ runcmd:
   - wget https://get.k3s.io -O /root/k3s_installer.sh
   - chmod +x /root/k3s_installer.sh
   - cd /root
-  - K3S_TOKEN=${k3s_token} K3S_URL=https://${k3s_private_ip}:6443 ./k3s_installer.sh  agent --flannel-iface eth0
+  - K3S_TOKEN=${k3s_token} K3S_URL=https://${k3s_private_ip}:6443 ./k3s_installer.sh  agent --flannel-iface eth0 --node-label topology.kubernetes.io/zone=${proxmox_host}

@@ -39,9 +39,9 @@ runcmd:
   - chmod +x /root/k3s_installer.sh
   - cd /root
   %{if server_number == 1}
-  - K3S_TOKEN=${k3s_token} ./k3s_installer.sh server --cluster-init --write-kubeconfig-mode 644 --flannel-iface eth0 --disable=traefik --disable=servicelb
+  - K3S_TOKEN=${k3s_token} ./k3s_installer.sh server --cluster-init --write-kubeconfig-mode 644 --flannel-iface eth0 --disable=traefik --disable=servicelb --node-label topology.kubernetes.io/zone=${proxmox_host}
   %{ else }
-  - K3S_TOKEN=${k3s_token} ./k3s_installer.sh server --server https://${k3s_private_ip}:6443 --write-kubeconfig-mode 644  --flannel-iface eth0 --disable=traefik --disable=servicelb
+  - K3S_TOKEN=${k3s_token} ./k3s_installer.sh server --server https://${k3s_private_ip}:6443 --write-kubeconfig-mode 644  --flannel-iface eth0 --disable=traefik --disable=servicelb --node-label topology.kubernetes.io/zone=${proxmox_host}
   %{ endif }
   - apt clean
   - apt auto-clean

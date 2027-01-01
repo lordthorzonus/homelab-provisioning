@@ -1,2 +1,7 @@
 persistence:
   defaultClassReplicaCount: 2
+defaultSettings:
+  # Nodes carry topology.kubernetes.io/zone=<Proxmox host> (set by cloud-init in
+  # terraform-modules/servers/files), so this spreads each volume's replicas across
+  # physical hosts when it can. Soft, because two hosts cannot hold three zones.
+  replicaZoneSoftAntiAffinity: true
