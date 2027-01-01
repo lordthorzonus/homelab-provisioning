@@ -13,7 +13,7 @@
 - VLAN 40 IoT untrusted 192.168.40.1/24
 - VLAN 50 Media 192.168.50.1/24
   - Cannot access anything but Internet and UPNP is allowed for certain devices
-- VPN 10.10.0.1/24
+- VPN 10.0.10.1/24
 
 ### Overview of Firewall rules
 - DNS everything else but 192.168.5.1 is blocked
@@ -32,7 +32,7 @@
 ```mermaid
 flowchart TD
     wan(WAN 1000/100) --> router(fa:fa-router Netgate SG-3100 <br> 192.168.5.1 <br> router, dns, firewall)
-    wireguard(WireGuard VPN <br> 10.10.0.1/24) --> router
+    wireguard(WireGuard VPN <br> 10.0.10.1/24) --> router
     
     subgraph "Network closet"
         router-->switch1(fa:fa-ethernet Main Switch <br> 192.168.5.2)
