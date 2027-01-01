@@ -10,6 +10,8 @@ home_assistant_mqtt_username: "op://homelab/dmdjggc7lxxeqrlutllu3zuike/username"
 home_assistant_mqtt_password: "op://homelab/dmdjggc7lxxeqrlutllu3zuike/password"
 zigbee2mqtt_mqtt_username: "op://homelab/orpmrfuyatr544ptvrs4trw7g4/username"
 zigbee2mqtt_mqtt_password: "op://homelab/orpmrfuyatr544ptvrs4trw7g4/password"
+oura_exporter_mqtt_username: "op://homelab/oura_exporter_mqtt/username"
+oura_exporter_mqtt_password: "op://homelab/oura_exporter_mqtt/password"
 
 mqtt_broker_domain: "op://homelab/5lhcigbelx7gk6uh2hlgjzlypq/mqtt_broker"
 home_assistant_domain: "op://homelab/5lhcigbelx7gk6uh2hlgjzlypq/home_assistant"

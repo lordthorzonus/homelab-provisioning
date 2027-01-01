@@ -18,3 +18,4 @@ mqtt_mosquitto_version: "2.0.23-openssl"
 mqtt_broker_users:
   - { username: "{{ home_assistant_mqtt_username }}" , password: "{{ home_assistant_mqtt_password }}" }
   - { username: "{{ zigbee2mqtt_mqtt_username }}", password: "{{ zigbee2mqtt_mqtt_password }}" }
+  - { username: "{{ oura_exporter_mqtt_username }}", password: "{{ oura_exporter_mqtt_password }}" }

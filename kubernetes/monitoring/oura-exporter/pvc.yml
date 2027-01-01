@@ -1,0 +1,17 @@
+---
+# Encrypted OAuth token files and the end of the last successful poll. Losing them means
+# connecting each Oura account again.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: oura-exporter-state
+  namespace: oura-exporter
+  annotations:
+    argocd.argoproj.io/sync-options: Delete=false
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 1Gi

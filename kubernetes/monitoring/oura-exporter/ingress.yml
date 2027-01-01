@@ -1,0 +1,49 @@
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: oura-exporter-certificate
+  namespace: oura-exporter
+spec:
+  commonName: oura-exporter.lan.juusoleinonen.fi
+  secretName: oura-exporter-certificate
+  dnsNames:
+    - oura-exporter.lan.juusoleinonen.fi
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+
+---
+# The admin page has no login: anyone who reaches it can connect an Oura account or start
+# a backfill.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: oura-exporter-lan-only
+  namespace: oura-exporter
+spec:
+  ipAllowList:
+    sourceRange:
+      - 192.168.0.0/16
+      - 10.0.10.0/24
+
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: oura-exporter
+  namespace: oura-exporter
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`oura-exporter.lan.juusoleinonen.fi`)
+      priority: 10
+      middlewares:
+        - name: oura-exporter-lan-only
+      services:
+        - name: oura-exporter
+          port: 8081
+  tls:
+    secretName: oura-exporter-certificate

@@ -1,0 +1,77 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: oura-exporter
+  name: oura-exporter
+  namespace: oura-exporter
+spec:
+  # One replica only: an Oura refresh token works once, so two pods refreshing it would log
+  # the person out. Recreate also lets the old pod release the ReadWriteOnce volume.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: oura-exporter
+  template:
+    metadata:
+      labels:
+        app: oura-exporter
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9464"
+        prometheus.io/path: /metrics
+    spec:
+      # The image runs as uid 65532; fsGroup makes the volume writable for it.
+      securityContext:
+        runAsNonRoot: true
+        fsGroup: 65532
+      # Room to finish a write in progress after SIGTERM.
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: oura-exporter
+          # No release tag yet: the image built from lordthorzonus/oura-api-exporter@5516666.
+          image: ghcr.io/lordthorzonus/oura-api-exporter:sha-5516666
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8081
+              name: admin
+              protocol: TCP
+            - containerPort: 9464
+              name: metrics
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            periodSeconds: 30
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              # A backfill renders a 30-day chunk at a time.
+              cpu: "1"
+              memory: 512Mi
+          volumeMounts:
+            - mountPath: /state
+              name: state
+            # The image reads CONFIGURATION_FILE_PATH=/etc/oura-exporter/configuration.yaml.
+            - mountPath: /etc/oura-exporter
+              name: configuration
+              readOnly: true
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: oura-exporter-state
+        - name: configuration
+          secret:
+            secretName: oura-exporter-configuration

@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: oura-exporter
+  namespace: oura-exporter
+spec:
+  ports:
+    - name: admin
+      port: 8081
+      protocol: TCP
+      targetPort: admin
+    - name: metrics
+      port: 9464
+      protocol: TCP
+      targetPort: metrics
+  selector:
+    app: oura-exporter
+  type: ClusterIP

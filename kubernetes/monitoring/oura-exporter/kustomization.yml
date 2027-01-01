@@ -1,0 +1,8 @@
+namespace: oura-exporter
+resources:
+  - namespace.yml
+  - pvc.yml
+  - configuration-secret.yml
+  - deployment.yml
+  - service.yml
+  - ingress.yml
