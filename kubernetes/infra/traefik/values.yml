@@ -15,9 +15,6 @@ env:
   - name: TRAEFIK_GLOBAL_SENDANONYMOUSUSAGE
     value: "false"
 
-globalArguments:
-  - "--global.checknewversion"
-
 metrics:
   prometheus:
     service:
