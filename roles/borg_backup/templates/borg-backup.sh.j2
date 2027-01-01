@@ -104,13 +104,14 @@ record_disk_smart() {
     partition=$(findmnt --noheadings --output SOURCE --mountpoint "$backup_mount") || return 1
     disk=$(lsblk --noheadings --nodeps --output PKNAME "$partition") || return 1
     [[ -n "$disk" && -b "/dev/$disk" ]] || return 1
+    # Wakes a sleeping disk (a backup that failed early), which would return no SMART data.
+    # It must read the partition: hd-idle counts neither SMART commands nor reads of the
+    # whole disk, so without this read it would never spin the disk down again.
+    timeout --kill-after=10 60 dd "if=$partition" of=/dev/null bs=4096 count=1 iflag=direct status=none ||
+        log "Reading $partition failed; hd-idle may not spin the disk down."
     # The exit status is a bitmask that is also non-zero for a failing disk with valid
     # data, so the JSON decides whether the read worked.
     timeout --kill-after=10 60 smartctl --json -a -d sat "/dev/$disk" > "$state_dir/disk-smart.json" || true
-    # hd-idle doesn't see SMART commands as I/O. Without a counted read, a disk that
-    # was asleep (a backup that failed early) would keep spinning until the next backup.
-    timeout --kill-after=10 60 dd "if=/dev/$disk" of=/dev/null bs=4096 count=1 iflag=direct status=none ||
-        log "Reading $disk failed; hd-idle may not spin it down."
     python3 -I - "$state_dir/disk-smart.json" "$disk" > "$state_dir/disk-smart.prom.tmp" <<'PY' || return 1
 import json, sys, time
 smart = json.load(open(sys.argv[1]))
