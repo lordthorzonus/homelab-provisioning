@@ -1,0 +1,80 @@
+---
+# Upgrades k3s to k3s_version from group_vars/all/vars.yml, server first, then one agent at a time.
+# Go up one minor version per run: Kubernetes does not support skipping any.
+#
+# Replaces only the binary. Re-running the k3s installer would rewrite the systemd unit and drop
+# the server flags. Nodes are not drained: restarting k3s leaves containers running, and Longhorn's
+# disruption budgets block a drain anyway.
+- name: Upgrade k3s
+  hosts: k3s_server:k3s_agent:k3s_gpu
+  serial: 1
+  any_errors_fatal: true
+  become: true
+  vars:
+    k3s_release_url: "https://github.com/k3s-io/k3s/releases/download/{{ k3s_version | urlencode }}"
+    k3s_staged_binary: "/usr/local/bin/k3s-{{ k3s_version }}"
+    k3s_service: "{{ 'k3s' if inventory_hostname in groups['k3s_server'] else 'k3s-agent' }}"
+  tasks:
+    - name: Read the installed version
+      ansible.builtin.command: /usr/local/bin/k3s --version
+      register: k3s_installed
+      changed_when: false
+      check_mode: false
+
+    - name: Upgrade the node
+      when: k3s_version not in k3s_installed.stdout
+      block:
+        - name: Refuse to skip a minor version or downgrade
+          ansible.builtin.assert:
+            that: (target_minor | int) - (installed_minor | int) in [0, 1]
+            fail_msg: "Cannot go from 1.{{ installed_minor }} to 1.{{ target_minor }}"
+          vars:
+            installed_minor: "{{ k3s_installed.stdout | regex_search('v1\\.(\\d+)\\.', '\\1') | first }}"
+            target_minor: "{{ k3s_version | regex_search('v1\\.(\\d+)\\.', '\\1') | first }}"
+
+        - name: Download the release
+          ansible.builtin.get_url:
+            url: "{{ k3s_release_url }}/k3s"
+            dest: "{{ k3s_staged_binary }}"
+            checksum: "sha256:{{ k3s_release_url }}/sha256sum-amd64.txt"
+            owner: root
+            group: root
+            mode: "0755"
+
+        - name: Take an etcd snapshot
+          ansible.builtin.command: "/usr/local/bin/k3s etcd-snapshot save --name before-{{ k3s_version | regex_replace('[^a-z0-9]', '-') }}"
+          changed_when: true
+          when: inventory_hostname in groups['k3s_server']
+
+        - name: Replace the binary
+          ansible.builtin.command: "mv {{ k3s_staged_binary }} /usr/local/bin/k3s"
+          changed_when: true
+
+        - name: Restart k3s
+          ansible.builtin.systemd_service:
+            name: "{{ k3s_service }}"
+            state: restarted
+
+    - name: Wait for the node to be Ready on the new version
+      ansible.builtin.command: >-
+        /usr/local/bin/k3s kubectl get node {{ ansible_hostname }}
+        -o jsonpath='{.status.nodeInfo.kubeletVersion} {.status.conditions[?(@.type=="Ready")].status}'
+      delegate_to: "{{ groups['k3s_server'] | first }}"
+      when: not ansible_check_mode
+      register: k3s_node
+      until: k3s_node.stdout == k3s_version ~ ' True'
+      retries: 60
+      delay: 5
+      changed_when: false
+
+    - name: Wait for every attached Longhorn volume to be healthy
+      ansible.builtin.command: >-
+        /usr/local/bin/k3s kubectl -n longhorn-system get volumes.longhorn.io
+        -o jsonpath='{range .items[?(@.status.state!="detached")]}{.status.state}/{.status.robustness}{"\n"}{end}'
+      delegate_to: "{{ groups['k3s_server'] | first }}"
+      when: not ansible_check_mode
+      register: k3s_volumes
+      until: k3s_volumes.rc == 0 and (k3s_volumes.stdout_lines | unique) == ['attached/healthy']
+      retries: 120
+      delay: 10
+      changed_when: false
