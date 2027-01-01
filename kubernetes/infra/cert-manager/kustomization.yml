@@ -1,6 +1,6 @@
 helmCharts:
   - repo: https://charts.jetstack.io
-    version: v1.17.4
+    version: v1.18.6
     name: cert-manager
     releaseName: cert-manager
     valuesFile: values.yaml
