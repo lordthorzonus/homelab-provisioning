@@ -104,7 +104,44 @@ data:
       // kube-state-metrics exports namespace/pod labels describing other pods. Keep those
       // instead of overwriting them with the kube-state-metrics pod's own labels.
       honor_labels = true
-      forward_to   = [prometheus.remote_write.victoria_metrics.receiver]
+      forward_to   = [prometheus.relabel.unused.receiver]
+    }
+
+    // Drops series no dashboard reads, because samples are kept for five years. Alert
+    // candidates stay: failed systemd units, container terminations, certificate expiry.
+    prometheus.relabel "unused" {
+      rule {
+        source_labels = ["__name__", "state"]
+        regex         = "node_systemd_unit_state;(active|activating|deactivating|inactive|maintenance|refreshing|reloading)"
+        action        = "drop"
+      }
+
+      rule {
+        source_labels = ["__name__"]
+        regex         = "node_network_(up|info|flags|device_id|iface_id|iface_link|iface_link_mode|protocol_type|net_dev_group|address_assign_type|name_assign_type|dormant|transmit_queue_length|carrier_changes_total|carrier_up_changes_total)"
+        action        = "drop"
+      }
+
+      rule {
+        source_labels = ["job", "__name__"]
+        regex         = "kube-state-metrics/kube-state-metrics;kube_pod_(status_ready|tolerations|start_time|service_account|scheduler|restart_policy|owner|created|ips|status_scheduled_time|status_initialized_time|status_ready_time|status_container_ready_time|container_status_last_terminated_timestamp|init_container_.+|spec_volumes_persistentvolumeclaims_.+)"
+        action        = "drop"
+      }
+
+      // _sum and _count stay, so average latency is still available.
+      rule {
+        source_labels = ["job", "__name__"]
+        regex         = "kube-system/traefik;traefik_(service|entrypoint)_request_duration_seconds_bucket"
+        action        = "drop"
+      }
+
+      rule {
+        source_labels = ["job", "__name__"]
+        regex         = "cert-manager/.+;(controller_runtime_.+|workqueue_.+|rest_client_.+|certwatcher_.+|go_gc_.+|go_sched_.+|certmanager_http_acme_client_.+|certmanager_controller_sync_.+)"
+        action        = "drop"
+      }
+
+      forward_to = [prometheus.remote_write.victoria_metrics.receiver]
     }
 
     // Kubelet and cAdvisor on this node
@@ -153,7 +190,7 @@ data:
     prometheus.relabel "kubelet" {
       rule {
         source_labels = ["__name__"]
-        regex         = "up|kubelet_certificate_manager_client_expiration_renew_errors|kubelet_certificate_manager_client_ttl_seconds|kubelet_certificate_manager_server_ttl_seconds|kubelet_cgroup_manager_duration_seconds_bucket|kubelet_cgroup_manager_duration_seconds_count|kubelet_node_config_error|kubelet_node_name|kubelet_pleg_relist_duration_seconds_bucket|kubelet_pleg_relist_duration_seconds_count|kubelet_pleg_relist_interval_seconds_bucket|kubelet_pod_start_duration_seconds_bucket|kubelet_pod_start_duration_seconds_count|kubelet_pod_worker_duration_seconds_bucket|kubelet_pod_worker_duration_seconds_count|kubelet_running_container_count|kubelet_running_containers|kubelet_running_pod_count|kubelet_running_pods|kubelet_runtime_operations_errors_total|kubelet_runtime_operations_total|kubelet_server_expiration_renew_errors|kubelet_volume_stats_available_bytes|kubelet_volume_stats_capacity_bytes|kubelet_volume_stats_inodes|kubelet_volume_stats_inodes_used|kubernetes_build_info|namespace_workload_pod|rest_client_requests_total|storage_operation_duration_seconds_count|storage_operation_errors_total|volume_manager_total_volumes"
+        regex         = "up|kubelet_certificate_manager_client_expiration_renew_errors|kubelet_certificate_manager_client_ttl_seconds|kubelet_certificate_manager_server_ttl_seconds|kubelet_node_config_error|kubelet_node_name|kubelet_running_container_count|kubelet_running_containers|kubelet_running_pod_count|kubelet_running_pods|kubelet_server_expiration_renew_errors|kubelet_volume_stats_available_bytes|kubelet_volume_stats_capacity_bytes|kubelet_volume_stats_inodes|kubelet_volume_stats_inodes_used|kubernetes_build_info|namespace_workload_pod|storage_operation_errors_total|volume_manager_total_volumes"
         action        = "keep"
       }
 
@@ -202,7 +239,7 @@ data:
         enabled = true
       }
 
-      forward_to = [prometheus.remote_write.victoria_metrics.receiver]
+      forward_to = [prometheus.relabel.unused.receiver]
     }
 
     // SMART attributes change slowly, and samples are retained for five years.
