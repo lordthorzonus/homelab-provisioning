@@ -1,7 +1,7 @@
 namespace: argocd
 resources:
   - namespace.yml
-  - https://github.com/argoproj/argo-cd//manifests/cluster-install?ref=v2.9.3
+  - https://github.com/argoproj/argo-cd//manifests/cluster-install?ref=v2.14.21
   - ingress.yml
 patchesStrategicMerge:
   - overlays/argocd-cmd-params-cm.yml
