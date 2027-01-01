@@ -1,0 +1,4 @@
+# Managed by Ansible (roles/backup_disk_sleep)
+START_HD_IDLE=true
+# The first -i 0 leaves every other disk spinning.
+HD_IDLE_OPTS="-i 0 -a {{ backup_disk }} -i {{ backup_disk_sleep_idle_seconds }}"

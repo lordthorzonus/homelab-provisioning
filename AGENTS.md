@@ -40,6 +40,7 @@ Secret values live in 1Password. Reference them; never commit values.
 
 - SSH: `root` on Proxmox hosts, `provisioner` on VMs, `pi` on the gateway.
 - VM disks on pve2 are raw files on Proxmox `local` storage (`/var/lib/vz` on `rpool/ROOT/pve-1`).
+- The backup disk (`/backups` on pve2) sleeps between backups (`roles/backup_disk_sleep`). Before adding anything that reads disks, measure on pve2 that it stays asleep: `hd-idle` doesn't see SMART commands, so a tool that polls them keeps the disk awake.
 - Proxmox hosts use the Proxmox firewall, not ufw. Restrict services there with systemd `IPAddressAllow` (`roles/systemd_ip_allowlist`).
 
 | VLAN | Subnet | Purpose |

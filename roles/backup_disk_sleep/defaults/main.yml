@@ -1,0 +1,4 @@
+---
+backup_disk_sleep_idle_seconds: 600
+# Every disk smartd monitors. It must not list backup_disk.
+backup_disk_sleep_smartd_devices: []

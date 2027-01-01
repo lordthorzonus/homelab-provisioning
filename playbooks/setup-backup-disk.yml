@@ -1,0 +1,4 @@
+---
+- hosts: nas
+  roles:
+    - { name: backup_disk_sleep, become: true }

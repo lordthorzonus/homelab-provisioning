@@ -16,6 +16,7 @@
       - util-linux
       - logrotate
       - curl
+      - smartmontools
     state: present
 
 - name: Check installed Borg version

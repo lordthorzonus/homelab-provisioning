@@ -62,6 +62,23 @@
       until: "'smartctl_device_smart_status' in smartctl_exporter_metrics.content"
       changed_when: false
 
+    # Looked up from the mount, because device letters can change after a reboot.
+    - name: Find the sleeping backup disk
+      ansible.builtin.shell:
+        cmd: lsblk --noheadings --nodeps --output PKNAME "$(findmnt --noheadings --output SOURCE --mountpoint /backups)"
+      register: mounted_backup_disk
+      changed_when: false
+      check_mode: false
+      when: backup_disk is defined
+
+    - name: Check that smartctl_exporter leaves the backup disk asleep
+      ansible.builtin.assert:
+        that: "('device=\"' + (mounted_backup_disk.stdout | trim) + '\"') not in smartctl_exporter_metrics.content"
+        fail_msg: >-
+          smartctl_exporter polls {{ mounted_backup_disk.stdout | trim }}, the disk mounted at /backups,
+          which keeps it awake. Update backup_disk in group_vars/nas/vars.yml.
+      when: backup_disk is defined and not ansible_check_mode
+
 # pve2 holds the ZFS pools. node_exporter lacks pool capacity and fragmentation.
 - name: Install ZFS pool metrics
   hosts: nas

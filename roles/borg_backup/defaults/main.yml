@@ -1,4 +1,6 @@
 ---
+# Names this backup in metrics, alerts and the dashboard.
+borg_backup_target: local
 borg_backup_repository: /backups/tank
 borg_backup_mount: /backups
 borg_backup_sources:

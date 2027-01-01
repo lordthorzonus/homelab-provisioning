@@ -3,6 +3,7 @@ set -euo pipefail
 umask 077
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
+target={{ borg_backup_target | quote }}
 repository={{ borg_backup_repository | quote }}
 backup_mount={{ borg_backup_mount | quote }}
 state_dir={{ borg_backup_state_dir | quote }}
@@ -25,8 +26,8 @@ exclude_options=(
 )
 mode=${1:-scheduled}
 case "$mode" in
-    scheduled|--force|--prune-dry-run) ;;
-    *) echo "Usage: $0 [--force|--prune-dry-run]" >&2; exit 2 ;;
+    scheduled|--force|--prune-dry-run|--record-smart) ;;
+    *) echo "Usage: $0 [--force|--prune-dry-run|--record-smart]" >&2; exit 2 ;;
 esac
 
 log() { printf '[%s] %s\n' "$(date --iso-8601=seconds)" "$*"; }
@@ -55,7 +56,8 @@ ping_healthchecks() {
 }
 
 # Metrics for node_exporter's textfile collector, built from the state files so
-# every run, including "not due yet", reports the latest backup.
+# every run, including "not due yet", reports the latest backup. The target label is added
+# here, so stored values from before it existed get it too.
 write_metrics() {
     local tmp metric file value
     [[ -d "$(dirname "$metrics_file")" ]] || return 0
@@ -73,8 +75,10 @@ write_metrics() {
             echo "borg_backup_${metric%%:*}_timestamp_seconds $value"
         done
         # Written whole by this script; each line is already a metric.
-        if [[ -r "$state_dir/last-attempt.prom" ]]; then cat "$state_dir/last-attempt.prom"; fi
-    } > "$tmp" && chmod 0644 "$tmp" && mv "$tmp" "$metrics_file" || rm -f "$tmp"
+        for file in "$state_dir/last-attempt.prom" "$state_dir/disk-smart.prom"; do
+            if [[ -r "$file" ]]; then cat "$file"; fi
+        done
+    } | sed -E "s/^(borg_backup_[a-z_]+) /\1{target=\"$target\"} /" > "$tmp" && chmod 0644 "$tmp" && mv "$tmp" "$metrics_file" || rm -f "$tmp"
     return 0
 }
 
@@ -93,6 +97,80 @@ record_attempt() {
     mv "$state_dir/last-attempt.prom.tmp" "$state_dir/last-attempt.prom"
 }
 
+# SMART data of the backup disk. Reading it wakes the disk, so only call this around a
+# backup, when the disk is awake anyway; other runs republish the stored values.
+record_disk_smart() {
+    local partition disk
+    partition=$(findmnt --noheadings --output SOURCE --mountpoint "$backup_mount") || return 1
+    disk=$(lsblk --noheadings --nodeps --output PKNAME "$partition") || return 1
+    [[ -n "$disk" && -b "/dev/$disk" ]] || return 1
+    # The exit status is a bitmask that is also non-zero for a failing disk with valid
+    # data, so the JSON decides whether the read worked.
+    timeout --kill-after=10 60 smartctl --json -a -d sat "/dev/$disk" > "$state_dir/disk-smart.json" || true
+    # hd-idle doesn't see SMART commands as I/O. Without a counted read, a disk that
+    # was asleep (a backup that failed early) would keep spinning until the next backup.
+    timeout --kill-after=10 60 dd "if=/dev/$disk" of=/dev/null bs=4096 count=1 iflag=direct status=none ||
+        log "Reading $disk failed; hd-idle may not spin it down."
+    python3 -I - "$state_dir/disk-smart.json" "$disk" > "$state_dir/disk-smart.prom.tmp" <<'PY' || return 1
+import json, sys, time
+smart = json.load(open(sys.argv[1]))
+disk = sys.argv[2]
+attributes = smart.get("ata_smart_attributes", {}).get("table", [])
+passed = smart.get("smart_status", {}).get("passed")
+if passed is None and not attributes:
+    sys.exit("smartctl returned no SMART data")
+
+def metric(name, kind, samples, help_text=None):
+    samples = [(labels, value) for labels, value in samples if value is not None]
+    if not samples:
+        return
+    if help_text:
+        print(f"# HELP {name} {help_text}")
+    print(f"# TYPE {name} {kind}")
+    for labels, value in samples:
+        pairs = ",".join(f"{key}={json.dumps(str(text), ensure_ascii=False)}" for key, text in labels.items())
+        print(name + ("{" + pairs + "}" if pairs else ""), value)
+
+# Names and labels match smartctl_exporter, so its dashboard and alert rules cover this disk.
+# Temperature is left out: it would look current while being up to one backup interval old.
+device = {"device": disk}
+hours = smart.get("power_on_time", {}).get("hours")
+metric("smartctl_device", "gauge", [({
+    **device,
+    "interface": smart.get("device", {}).get("type", "unknown"),
+    "protocol": smart.get("device", {}).get("protocol", "unknown"),
+    "model_family": smart.get("model_family", "unknown"),
+    "model_name": smart.get("model_name", "unknown"),
+    "serial_number": smart.get("serial_number", "unknown"),
+    "ata_additional_product_id": smart.get("ata_additional_product_id", "unknown"),
+    "firmware_version": smart.get("firmware_version", "unknown"),
+    "ata_version": smart.get("ata_version", {}).get("string", "unknown"),
+    "sata_version": smart.get("sata_version", {}).get("string", "unknown"),
+    "form_factor": smart.get("form_factor", {}).get("name", "unknown"),
+}, 1)])
+metric("smartctl_device_smart_status", "gauge", [(device, None if passed is None else int(passed))])
+metric("smartctl_device_smartctl_exit_status", "gauge", [(device, smart.get("smartctl", {}).get("exit_status"))])
+metric("smartctl_device_capacity_bytes", "gauge", [(device, smart.get("user_capacity", {}).get("bytes"))])
+metric("smartctl_device_rotation_rate", "gauge", [(device, smart.get("rotation_rate"))])
+metric("smartctl_device_power_on_seconds", "counter", [(device, None if hours is None else hours * 3600)])
+# Start/stop and load cycles, then the error counters the alert rules watch.
+metric("smartctl_device_attribute", "gauge", [({
+    **device,
+    "attribute_name": attribute["name"],
+    "attribute_flags_short": attribute["flags"]["string"].strip(),
+    "attribute_flags_long": ",".join(
+        flag for flag in ("prefailure", "updated_online", "performance", "error_rate", "event_count", "auto_keep")
+        if attribute["flags"].get(flag)),
+    "attribute_value_type": "raw",
+    "attribute_id": attribute["id"],
+}, attribute["raw"]["value"]) for attribute in attributes if attribute["id"] in (4, 193, 5, 197, 198, 199)])
+metric("borg_backup_disk_smart_timestamp_seconds", "gauge", [({}, int(time.time()))],
+       "When the SMART data of the backup disk was last read.")
+PY
+    mv "$state_dir/disk-smart.prom.tmp" "$state_dir/disk-smart.prom"
+    rm -f "$state_dir/disk-smart.json"
+}
+
 exec 9>"$state_dir/job.lock"
 if ! flock --nonblock 9; then
     log 'Another managed backup is running; skipping.'
@@ -105,7 +183,7 @@ notify_on_exit=1
 backup_started=0
 backup_started_at=0
 completed_with_warnings=0
-[[ "$mode" != --prune-dry-run ]] || notify_on_exit=0
+[[ "$mode" != --prune-dry-run && "$mode" != --record-smart ]] || notify_on_exit=0
 finish() {
     local status=$?
     trap - EXIT
@@ -122,11 +200,24 @@ finish() {
             ping_healthchecks ''
         fi
     fi
+    if (( backup_started == 1 )); then
+        # Last, so that a hanging disk or an interrupt can't hold back or change the
+        # result of the backup.
+        trap 'exit "$status"' INT TERM
+        record_disk_smart || log 'Reading SMART data failed; metrics keep the previous values.'
+        write_metrics
+    fi
     exit "$status"
 }
 trap finish EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+
+if [[ "$mode" == --record-smart ]]; then
+    record_disk_smart || { log 'Reading SMART data failed; metrics keep the previous values.'; exit 1; }
+    log 'SMART data recorded.'
+    exit 0
+fi
 
 now=$(date +%s)
 if [[ "$mode" == scheduled && -f "$state_dir/last-success" ]]; then

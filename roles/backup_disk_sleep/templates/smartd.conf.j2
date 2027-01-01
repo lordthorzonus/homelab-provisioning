@@ -1,0 +1,5 @@
+# Managed by Ansible (roles/backup_disk_sleep)
+# Lists disks instead of using DEVICESCAN, which would include the sleeping backup disk.
+{% for disk in backup_disk_sleep_smartd_devices %}
+{{ disk.device }} -d {{ disk.type }} -m root -M exec /usr/share/smartmontools/smartd-runner
+{% endfor %}

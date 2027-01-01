@@ -1,0 +1,59 @@
+---
+# Lets the backup disk sleep between backups: hd-idle spins it down, and smartd
+# leaves it alone. Only I/O resets hd-idle's timer. It doesn't see SMART commands,
+# so a tool that polls SMART wakes the disk and it stays awake.
+
+- name: Find the disk mounted at the backup mount
+  ansible.builtin.shell:
+    cmd: lsblk --noheadings --nodeps --output PKNAME "$(findmnt --noheadings --output SOURCE --mountpoint /backups)"
+  register: backup_disk_sleep_mounted
+  changed_when: false
+  check_mode: false
+
+- name: Require backup_disk to be the disk mounted at /backups
+  ansible.builtin.assert:
+    that: backup_disk_sleep_mounted.stdout | trim == backup_disk
+    fail_msg: >-
+      /backups is on {{ backup_disk_sleep_mounted.stdout | trim }}, not {{ backup_disk }}.
+      Device letters can change after a reboot: update backup_disk and
+      backup_disk_sleep_smartd_devices in group_vars/nas/vars.yml.
+
+- name: Require smartd to monitor the other disks and leave the backup disk out
+  ansible.builtin.assert:
+    that:
+      - backup_disk_sleep_smartd_devices | length > 0
+      - "('/dev/' + backup_disk) not in (backup_disk_sleep_smartd_devices | map(attribute='device'))"
+
+- name: Install hd-idle and smartmontools
+  ansible.builtin.apt:
+    name:
+      - hd-idle
+      - smartmontools
+    state: present
+
+- name: Configure hd-idle for the backup disk only
+  ansible.builtin.template:
+    src: hd-idle.j2
+    dest: /etc/default/hd-idle
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart hd-idle
+
+- name: Configure the disks smartd monitors
+  ansible.builtin.template:
+    src: smartd.conf.j2
+    dest: /etc/smartd.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart smartd
+
+- name: Ensure hd-idle and smartd are running
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop:
+    - hd-idle
+    - smartmontools
