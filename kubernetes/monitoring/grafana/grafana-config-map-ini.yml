@@ -8,6 +8,8 @@ data:
   grafana.ini: |
     [server]
     domain = "grafana.lan.juusoleinonen.fi"
+    # Alert notifications link to rules through this URL.
+    root_url = "https://grafana.lan.juusoleinonen.fi/"
     enable_gzip= true
 
     # Redirect to correct domain if host header does not match domain

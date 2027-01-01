@@ -1,0 +1,80 @@
+---
+# Sends Proxmox notifications to a Home Assistant webhook, which pushes them to a phone.
+# Notification config is cluster-wide, so this runs on one host of the cluster.
+# Root's mail is forwarded into the notification system, so ZFS ZED alerts arrive too.
+
+- name: Read the current webhook target
+  ansible.builtin.command:
+    cmd: pvesh get /cluster/notifications/endpoints/webhook/{{ proxmox_notifications_target }} --output-format json
+  register: proxmox_notifications_current_target
+  changed_when: false
+  failed_when: false
+  # Read-only, so it also runs in check mode.
+  check_mode: false
+  run_once: true
+
+- name: Set the webhook request
+  ansible.builtin.set_fact:
+    # Proxmox renders these with Handlebars when it sends a notification.
+    proxmox_notifications_url: >-
+      {{ home_assistant_webhooks_base_url }}/api/webhook/{% raw %}{{ secrets.webhook_id }}{% endraw %}
+    proxmox_notifications_body: >-
+      {% raw %}{"title": "{{ escape title }}", "message": "{{ escape message }}", "severity": "{{ severity }}"}{% endraw %}
+    # Secrets are write-only in the API, so a hash in the comment shows when the ID changed.
+    proxmox_notifications_comment: >-
+      Managed by Ansible (roles/proxmox_notifications), webhook id sha256 {{ (home_assistant_proxmox_webhook_id | hash('sha256'))[:12] }}
+  run_once: true
+  no_log: true
+
+- name: Check whether the webhook target matches
+  ansible.builtin.set_fact:
+    proxmox_notifications_target_current: >-
+      {{ proxmox_notifications_current_target.rc == 0
+         and (proxmox_notifications_current_target.stdout | from_json).get('url') == proxmox_notifications_url
+         and (proxmox_notifications_current_target.stdout | from_json).get('body') == (proxmox_notifications_body | b64encode)
+         and (proxmox_notifications_current_target.stdout | from_json).get('comment') == proxmox_notifications_comment }}
+  run_once: true
+  no_log: true
+
+- name: Ensure the Home Assistant webhook target is configured
+  ansible.builtin.command:
+    argv: >-
+      {{ (['pvesh', 'set', '/cluster/notifications/endpoints/webhook/' + proxmox_notifications_target]
+          if proxmox_notifications_current_target.rc == 0 else
+          ['pvesh', 'create', '/cluster/notifications/endpoints/webhook', '--name', proxmox_notifications_target])
+         + ['--method', 'post',
+            '--url', proxmox_notifications_url,
+            '--body', proxmox_notifications_body | b64encode,
+            '--header', 'name=Content-Type,value=' + ('application/json' | b64encode),
+            '--secret', 'name=webhook_id,value=' + (home_assistant_proxmox_webhook_id | b64encode),
+            '--comment', proxmox_notifications_comment] }}
+  when: not proxmox_notifications_target_current | bool
+  changed_when: true
+  run_once: true
+  no_log: true
+
+- name: Read the current matcher
+  ansible.builtin.command:
+    cmd: pvesh get /cluster/notifications/matchers/{{ proxmox_notifications_matcher }} --output-format json
+  register: proxmox_notifications_current_matcher
+  changed_when: false
+  failed_when: false
+  # Read-only, so it also runs in check mode.
+  check_mode: false
+  run_once: true
+
+- name: Ensure warnings and errors are routed to Home Assistant
+  ansible.builtin.command:
+    argv: >-
+      {{ (['pvesh', 'set', '/cluster/notifications/matchers/' + proxmox_notifications_matcher]
+          if proxmox_notifications_current_matcher.rc == 0 else
+          ['pvesh', 'create', '/cluster/notifications/matchers', '--name', proxmox_notifications_matcher])
+         + ['--target', proxmox_notifications_target,
+            '--match-severity', proxmox_notifications_severities | join(','),
+            '--comment', 'Managed by Ansible (roles/proxmox_notifications)'] }}
+  when: >-
+    proxmox_notifications_current_matcher.rc != 0
+    or (proxmox_notifications_current_matcher.stdout | from_json).get('target') != [proxmox_notifications_target]
+    or (proxmox_notifications_current_matcher.stdout | from_json).get('match-severity') != [proxmox_notifications_severities | join(',')]
+  changed_when: true
+  run_once: true

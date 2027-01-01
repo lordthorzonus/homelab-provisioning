@@ -81,3 +81,9 @@
       delay: 10
       until: "'zfs_pool_health' in zfs_exporter_metrics.content"
       changed_when: false
+
+- name: Send Proxmox notifications to Home Assistant
+  hosts: proxmox
+  become: true
+  roles:
+    - proxmox_notifications

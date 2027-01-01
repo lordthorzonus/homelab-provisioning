@@ -6,6 +6,7 @@ resources:
   - deployment.yml
   - service.yml
   - ingress.yml
+  - alerting-secret.yml
 
 configMapGenerator:
   - name: grafana-provisioning-datasources
@@ -14,6 +15,11 @@ configMapGenerator:
   - name: grafana-provisioning-dashboards
     files:
       - provisioning/dashboards.yml
+  - name: grafana-provisioning-alerting
+    files:
+      - provisioning/alerting/contact-points.yml
+      - provisioning/alerting/policies.yml
+      - provisioning/alerting/rules.yml
   - name: grafana-dashboards-node
     files:
       - dashboards/node/node-exporter-full.json

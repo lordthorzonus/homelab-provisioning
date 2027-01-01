@@ -1,0 +1,436 @@
+apiVersion: 1
+
+# Each rule queries VictoriaMetrics (A) and compares the result with a threshold (C).
+# Query errors and missing data count as OK: if VictoriaMetrics stops answering,
+# MonitoringHeartbeat stops too and Home Assistant reports that monitoring is down.
+# Grafana interpolates environment variables in provisioning files, so a literal $ is written $$.
+groups:
+  - orgId: 1
+    name: homelab
+    folder: Homelab
+    interval: 1m
+    rules:
+      - uid: zfs-pool-not-online
+        title: ZfsPoolNotOnline
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victoria-metrics
+            model:
+              expr: "max by (instance, pool) (zfs_pool_health)"
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              refId: C
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+        noDataState: OK
+        execErrState: OK
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "ZFS pool {{ $$labels.pool }} on {{ $$labels.instance }} is not ONLINE (state {{ $$values.A.Value }})."
+      - uid: zfs-pool-almost-full
+        title: ZfsPoolAlmostFull
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victoria-metrics
+            model:
+              expr: "max by (instance, pool) (label_replace(100 * zfs_dataset_used_bytes{type=\"filesystem\", name!~\".*/.*\"} / (zfs_dataset_used_bytes{type=\"filesystem\", name!~\".*/.*\"} + zfs_dataset_available_bytes{type=\"filesystem\", name!~\".*/.*\"}), \"pool\", \"$$1\", \"name\", \"(.*)\"))"
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              refId: C
+              conditions:
+                - evaluator: {type: gt, params: [80]}
+        noDataState: OK
+        execErrState: OK
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "ZFS pool {{ $$labels.pool }} on {{ $$labels.instance }} is {{ humanize $$values.A.Value }}% full."
+      - uid: zfs-pool-full
+        title: ZfsPoolFull
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victoria-metrics
+            model:
+              expr: "max by (instance, pool) (label_replace(100 * zfs_dataset_used_bytes{type=\"filesystem\", name!~\".*/.*\"} / (zfs_dataset_used_bytes{type=\"filesystem\", name!~\".*/.*\"} + zfs_dataset_available_bytes{type=\"filesystem\", name!~\".*/.*\"}), \"pool\", \"$$1\", \"name\", \"(.*)\"))"
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              refId: C
+              conditions:
+                - evaluator: {type: gt, params: [90]}
+        noDataState: OK
+        execErrState: OK
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: "ZFS pool {{ $$labels.pool }} on {{ $$labels.instance }} is {{ humanize $$values.A.Value }}% full."
+      - uid: disk-smart-failing
+        title: DiskSmartFailing
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victoria-metrics
+            model:
+              expr: "max by (instance, device) (smartctl_device_smart_status) * on(instance, device) group_left(model_name, serial_number) max by (instance, device, model_name, serial_number) (smartctl_device)"
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              refId: C
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+        noDataState: OK
+        execErrState: OK
+        for: 0s
+        labels:
+          severity: critical
+        annotations:
+          summary: "SMART health check failed on {{ $$labels.instance }} {{ $$labels.device }} ({{ $$labels.model_name }} {{ $$labels.serial_number }})."
+      - uid: nvme-critical-warning
+        title: NvmeCriticalWarning
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victoria-metrics
+            model:
+              expr: "max by (instance, device) (smartctl_device_critical_warning) * on(instance, device) group_left(model_name, serial_number) max by (instance, device, model_name, serial_number) (smartctl_device)"
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              refId: C
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+        noDataState: OK
+        execErrState: OK
+        for: 0s
+        labels:
+          severity: critical
+        annotations:
+          summary: "NVMe critical warning {{ $$values.A.Value }} on {{ $$labels.instance }} {{ $$labels.device }} ({{ $$labels.model_name }})."
+      - uid: disk-errors-increasing
+        title: DiskErrorsIncreasing
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victoria-metrics
+            model:
+              expr: "max by (instance, device) (increase(smartctl_device_attribute{attribute_id=~\"5|197|198|199\", attribute_value_type=\"raw\"}[1d]) or increase(smartctl_device_media_errors[1d])) * on(instance, device) group_left(model_name, serial_number) max by (instance, device, model_name, serial_number) (smartctl_device)"
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              refId: C
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+        noDataState: OK
+        execErrState: OK
+        for: 0s
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $$labels.instance }} {{ $$labels.device }} ({{ $$labels.model_name }}) has {{ $$values.A.Value }} new bad sector, media or cable errors in the last day."
+      - uid: ssd-wear-low
+        title: SsdWearLow
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victoria-metrics
+            model:
+              expr: "max by (instance, device) ((100 - smartctl_device_percentage_used) or smartctl_device_attribute{attribute_name=~\"Percent_Lifetime_Remain|SSD_Life_Left\", attribute_value_type=\"value\"}) * on(instance, device) group_left(model_name, serial_number) max by (instance, device, model_name, serial_number) (smartctl_device)"
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              refId: C
+              conditions:
+                - evaluator: {type: lt, params: [20]}
+        noDataState: OK
+        execErrState: OK
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $$labels.instance }} {{ $$labels.device }} ({{ $$labels.model_name }}) has {{ $$values.A.Value }}% of its rated life left."
+      - uid: ssd-write-rate-high
+        title: SsdWriteRateHigh
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victoria-metrics
+            model:
+              expr: "avg_over_time((max by (instance, device) (86400 * (rate(smartctl_device_bytes_written[1h]) or (rate(smartctl_device_attribute{attribute_id=\"246\", attribute_value_type=\"raw\"}[1h]) * 512) or (rate(smartctl_device_attribute{attribute_id=\"241\", attribute_value_type=\"raw\"}[1h]) * 1073741824))))[1d:10m]) * on(instance, device) group_left(model_name, serial_number) max by (instance, device, model_name, serial_number) (smartctl_device) / 1e9"
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              refId: C
+              conditions:
+                - evaluator: {type: gt, params: [300]}
+        noDataState: OK
+        execErrState: OK
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $$labels.instance }} {{ $$labels.device }} ({{ $$labels.model_name }}) wrote {{ humanize $$values.A.Value }} GB in the last day."
+      - uid: nvme-temperature-high
+        title: NvmeTemperatureHigh
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victoria-metrics
+            model:
+              expr: "max by (instance, device) (smartctl_device_temperature{temperature_type=\"current\", device=~\"nvme.*\"})"
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              refId: C
+              conditions:
+                - evaluator: {type: gt, params: [70]}
+        noDataState: OK
+        execErrState: OK
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $$labels.instance }} {{ $$labels.device }} is at {{ $$values.A.Value }} °C."
+      - uid: disk-temperature-high
+        title: DiskTemperatureHigh
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victoria-metrics
+            model:
+              expr: "max by (instance, device) (smartctl_device_temperature{temperature_type=\"current\", device!~\"nvme.*\"})"
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              refId: C
+              conditions:
+                - evaluator: {type: gt, params: [50]}
+        noDataState: OK
+        execErrState: OK
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $$labels.instance }} {{ $$labels.device }} is at {{ $$values.A.Value }} °C."
+      - uid: backup-disk-missing
+        title: BackupDiskMissing
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victoria-metrics
+            model:
+              expr: "count(node_filesystem_size_bytes{instance=\"pve2\", mountpoint=\"/backups\"}) or vector(0)"
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              refId: C
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+        noDataState: OK
+        execErrState: OK
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The backup disk is not mounted at /backups on pve2."
+      - uid: backup-disk-read-only
+        title: BackupDiskReadOnly
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victoria-metrics
+            model:
+              expr: "max(node_filesystem_readonly{instance=\"pve2\", mountpoint=\"/backups\"})"
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              refId: C
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+        noDataState: OK
+        execErrState: OK
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The backup disk at /backups on pve2 is mounted read-only."
+      - uid: host-down
+        title: HostDown
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victoria-metrics
+            model:
+              expr: "min by (instance) (up{job=\"node\"})"
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              refId: C
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+        noDataState: OK
+        execErrState: OK
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $$labels.instance }} does not answer metric scrapes. The host or its node_exporter is down."
+      - uid: exporter-down
+        title: ExporterDown
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victoria-metrics
+            model:
+              expr: "min by (job, instance) (up{job=~\"smartctl|zfs|home-assistant\"})"
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              refId: C
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+        noDataState: OK
+        execErrState: OK
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The {{ $$labels.job }} metrics on {{ $$labels.instance }} can't be scraped."
+      - uid: kubernetes-node-not-ready
+        title: KubernetesNodeNotReady
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victoria-metrics
+            model:
+              expr: "max by (node) (kube_node_status_condition{condition=\"Ready\", status=\"true\"})"
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              refId: C
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+        noDataState: OK
+        execErrState: OK
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Kubernetes node {{ $$labels.node }} is not Ready."
+
+  # Always firing. Its notifications every 5 minutes are the heartbeat that
+  # Home Assistant watches (see policies.yml).
+  - orgId: 1
+    name: heartbeat
+    folder: Homelab
+    interval: 1m
+    rules:
+      - uid: monitoring-heartbeat
+        title: MonitoringHeartbeat
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victoria-metrics
+            model:
+              expr: "vector(1)"
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              refId: C
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+        noDataState: OK
+        execErrState: OK
+        for: 0s
+        labels:
+          severity: heartbeat
+        annotations:
+          summary: "Grafana alerting is running."

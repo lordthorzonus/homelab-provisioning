@@ -1,0 +1,7 @@
+---
+proxmox_notifications_target: home-assistant
+# Targets and matchers share one namespace, so the names must differ.
+proxmox_notifications_matcher: home-assistant-warnings
+# Leaves out info and notice, such as successful backups and available package updates.
+# Mail forwarded to root, such as ZFS ZED alerts, has severity unknown.
+proxmox_notifications_severities: [warning, error, unknown]

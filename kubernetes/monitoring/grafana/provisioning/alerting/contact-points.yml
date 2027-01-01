@@ -1,0 +1,21 @@
+apiVersion: 1
+
+# The URLs come from the grafana-alerting secret (alerting-secret.yml).
+contactPoints:
+  - orgId: 1
+    name: home-assistant
+    receivers:
+      - uid: home-assistant-alerts
+        type: webhook
+        settings:
+          url: ${HOME_ASSISTANT_ALERTS_WEBHOOK_URL}
+          httpMethod: POST
+  - orgId: 1
+    name: home-assistant-heartbeat
+    receivers:
+      - uid: home-assistant-heartbeat
+        type: webhook
+        disableResolveMessage: true
+        settings:
+          url: ${HOME_ASSISTANT_HEARTBEAT_WEBHOOK_URL}
+          httpMethod: POST

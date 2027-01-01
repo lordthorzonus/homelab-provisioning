@@ -34,3 +34,8 @@ borg_backup_healthchecks_url: "op://homelab/qd2xkbj5yzv5dzxfmcxr6fjjdq/website"
 k3s_onepassword_operator_token: "op://homelab/p3enn5zvzn4ym3lpxpcpef5isu/credential"
 k3s_onepassword_connect_credentials: |-
   op://homelab/ofgjf6zbon3tf44k2hbtdougwi/details
+
+home_assistant_webhooks_base_url: "op://homelab/home-assistant-webhooks/base_url"
+home_assistant_grafana_alerts_webhook_id: "op://homelab/home-assistant-webhooks/alerts_webhook_id"
+home_assistant_proxmox_webhook_id: "op://homelab/home-assistant-webhooks/proxmox_webhook_id"
+home_assistant_monitoring_heartbeat_webhook_id: "op://homelab/home-assistant-webhooks/heartbeat_webhook_id"

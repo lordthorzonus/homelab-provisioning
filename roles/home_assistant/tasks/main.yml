@@ -90,6 +90,8 @@
       - "--exclude=home-assistant_v2.db*"
       - "--exclude=.ha_run.lock"
       - "--exclude=backups"
+      - "--exclude=tmp_backups"
+      - "--exclude=.cache"
       - "--exclude=www/community"
   notify: restart home assistant
 

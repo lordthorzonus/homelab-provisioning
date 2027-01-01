@@ -1,0 +1,108 @@
+# Push notifications for homelab monitoring: Grafana alerts, Proxmox
+# notifications, and a heartbeat from Grafana that warns when alerting itself
+# stops. The webhook IDs act as passwords and live in secrets.yaml.
+timer:
+  monitoring_heartbeat:
+    name: Monitoring heartbeat
+    # Grafana sends a heartbeat about every 5 minutes.
+    duration: "00:15:00"
+    # A timer that would have finished while Home Assistant was down fires on start.
+    restore: true
+
+automation monitoring_alerts:
+  - id: monitoring_grafana_alert
+    alias: Notify about a Grafana alert
+    mode: queued
+    triggers:
+      - trigger: webhook
+        webhook_id: !secret grafana_alerts_webhook_id
+        allowed_methods: [POST]
+        local_only: true
+    actions:
+      - repeat:
+          for_each: "{{ trigger.json.alerts }}"
+          sequence:
+            - variables:
+                critical: "{{ repeat.item.labels.severity | default('') == 'critical' }}"
+                resolved: "{{ repeat.item.status == 'resolved' }}"
+            - action: notify.mobile_app_juuso_fold_8
+              data:
+                title: >-
+                  {{ 'Resolved' if resolved else ('Critical' if critical else 'Warning') }}:
+                  {{ repeat.item.labels.alertname }}
+                message: >-
+                  {{ repeat.item.annotations.summary | default(repeat.item.labels.alertname) }}
+                data:
+                  # The notification channel decides sound and Do Not Disturb on the phone.
+                  channel: "{{ 'Monitoring critical' if critical else 'Monitoring warning' }}"
+                  importance: "{{ 'high' if critical else 'default' }}"
+                  priority: "{{ 'high' if critical else 'normal' }}"
+                  # The resolved message replaces the firing one.
+                  tag: "grafana-{{ repeat.item.fingerprint }}"
+                  clickAction: "{{ repeat.item.generatorURL | default('') }}"
+
+  - id: monitoring_proxmox_notification
+    alias: Notify about a Proxmox notification
+    mode: queued
+    triggers:
+      - trigger: webhook
+        webhook_id: !secret proxmox_webhook_id
+        allowed_methods: [POST]
+        local_only: true
+    actions:
+      - variables:
+          critical: "{{ trigger.json.severity | default('') == 'error' }}"
+      - action: notify.mobile_app_juuso_fold_8
+        data:
+          title: "Proxmox: {{ trigger.json.title | default('notification') }}"
+          message: "{{ trigger.json.message | default('') | truncate(1000) }}"
+          data:
+            channel: "{{ 'Monitoring critical' if critical else 'Monitoring warning' }}"
+            importance: "{{ 'high' if critical else 'default' }}"
+            priority: "{{ 'high' if critical else 'normal' }}"
+
+  - id: monitoring_heartbeat_received
+    alias: Restart the monitoring heartbeat timer
+    mode: queued
+    triggers:
+      - trigger: webhook
+        webhook_id: !secret monitoring_heartbeat_webhook_id
+        allowed_methods: [POST]
+        local_only: true
+    actions:
+      # An idle timer means the heartbeat had stopped or never started.
+      - if:
+          - condition: state
+            entity_id: timer.monitoring_heartbeat
+            state: idle
+        then:
+          - action: notify.mobile_app_juuso_fold_8
+            data:
+              title: "Monitoring heartbeat received"
+              message: "Grafana alerting is sending heartbeats."
+              data:
+                channel: "Monitoring warning"
+                tag: monitoring-heartbeat
+      - action: timer.start
+        target:
+          entity_id: timer.monitoring_heartbeat
+
+  - id: monitoring_heartbeat_missed
+    alias: Notify when the monitoring heartbeat stops
+    triggers:
+      - trigger: event
+        event_type: timer.finished
+        event_data:
+          entity_id: timer.monitoring_heartbeat
+    actions:
+      - action: notify.mobile_app_juuso_fold_8
+        data:
+          title: "Critical: monitoring is down"
+          message: >-
+            No heartbeat from Grafana for 15 minutes. Alerts are not being sent.
+            Check Grafana, VictoriaMetrics and the k3s cluster.
+          data:
+            channel: "Monitoring critical"
+            importance: high
+            priority: high
+            tag: monitoring-heartbeat
