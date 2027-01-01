@@ -50,5 +50,8 @@ samba_shares:
 ###########################
 nfs_shares_root: /tank
 
+# Media apps mount several directories below media, and Longhorn writes its backups to
+# media/backups as root, hence no_root_squash for the k3s nodes only. A single host takes
+# precedence over a network, so the nodes keep it although they are on the main VLAN.
 nfs_exports:
-  - "{{ nfs_shares_root }}/media/library *(rw,sync)"
+  - "{{ nfs_shares_root }}/media {{ k3s_nodes | map('regex_replace', '$', '(rw,sync,no_root_squash)') | join(' ') }} {{ main_vlan_network }}(rw,sync) {{ remote_vpn_network }}(rw,sync)"
