@@ -1,0 +1,63 @@
+---
+# Exporters on hosts outside the cluster. The in-cluster Alloy scrapes them,
+# so each exporter accepts connections only from metrics_scrapers.
+- name: Install node_exporter
+  hosts: [proxmox, home_assistant, mqtt_gateway]
+  become: true
+  vars:
+    node_exporter_enabled_collectors:
+      - systemd
+      - processes
+      - tcpstat
+      - interrupts
+      - textfile:
+          directory: "{{ node_exporter_textfile_dir }}"
+  roles:
+    - prometheus.prometheus.node_exporter
+
+- name: Allow scrapes through ufw
+  hosts: [home_assistant, mqtt_gateway]
+  become: true
+  tasks:
+    - name: Allow node_exporter from the cluster nodes
+      community.general.ufw:
+        rule: allow
+        port: "9100"
+        proto: tcp
+        src: "{{ item }}"
+      loop: "{{ metrics_scrapers }}"
+
+# Proxmox manages its own firewall, so ufw would conflict with it there.
+- name: Install disk health metrics and restrict exporters on Proxmox hosts
+  hosts: proxmox
+  become: true
+  vars:
+    # smartctl needs raw device access, which the role's unprivileged user lacks.
+    smartctl_exporter_system_user: root
+    smartctl_exporter_system_group: root
+    smartctl_exporter_smartctl_interval: 5m
+  pre_tasks:
+    - name: Ensure smartmontools is present
+      ansible.builtin.apt:
+        name: smartmontools
+        state: present
+        update_cache: true
+  roles:
+    - prometheus.prometheus.smartctl_exporter
+    - smartctl_exporter_hardening
+    - role: systemd_ip_allowlist
+      vars:
+        systemd_ip_allowlist_service: node_exporter
+    - role: systemd_ip_allowlist
+      vars:
+        systemd_ip_allowlist_service: smartctl_exporter
+  post_tasks:
+    - name: Check that smartctl_exporter reads the disks under the sandbox
+      ansible.builtin.uri:
+        url: http://localhost:9633/metrics
+        return_content: true
+      register: smartctl_exporter_metrics
+      retries: 6
+      delay: 10
+      until: "'smartctl_device_smart_status' in smartctl_exporter_metrics.content"
+      changed_when: false

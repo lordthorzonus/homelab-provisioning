@@ -20,3 +20,5 @@ collections:
     version: "6.6.1"
   - name: vladgh.samba
     version: "3.5.12"
+  - name: prometheus.prometheus
+    version: "0.31.0"

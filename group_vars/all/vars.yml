@@ -19,3 +19,9 @@ mqtt_broker_users:
   - { username: "{{ home_assistant_mqtt_username }}" , password: "{{ home_assistant_mqtt_password }}" }
   - { username: "{{ zigbee2mqtt_mqtt_username }}", password: "{{ zigbee2mqtt_mqtt_password }}" }
   - { username: "{{ oura_exporter_mqtt_username }}", password: "{{ oura_exporter_mqtt_password }}" }
+
+###########################
+# Monitoring
+###########################
+# Pod egress leaves the cluster with the node's IP, so only k3s nodes ever scrape hosts.
+metrics_scrapers: "{{ groups['k3s_server'] + groups['k3s_agent'] + groups['k3s_gpu'] }}"

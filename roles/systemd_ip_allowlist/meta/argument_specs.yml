@@ -1,0 +1,13 @@
+---
+argument_specs:
+  main:
+    short_description: Limit which addresses may connect to a systemd service.
+    options:
+      systemd_ip_allowlist_service:
+        type: str
+        required: true
+        description: Unit name without the .service suffix.
+      systemd_ip_allowlist_addresses:
+        type: list
+        elements: str
+        description: Addresses or CIDRs allowed besides localhost.

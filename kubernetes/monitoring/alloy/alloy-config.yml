@@ -186,6 +186,42 @@ data:
       forward_to = [prometheus.remote_write.victoria_metrics.receiver]
     }
 
+    // Hosts outside the cluster, provisioned by playbooks/setup-host-monitoring.yml.
+    // Clustering makes exactly one Alloy pod scrape each host.
+    prometheus.scrape "hosts" {
+      job_name = "node"
+      targets  = [
+        { "__address__" = "192.168.5.10:9100", "instance" = "nuc1" },
+        { "__address__" = "192.168.5.11:9100", "instance" = "pve2" },
+        { "__address__" = "192.168.30.10:9100", "instance" = "gateway" },
+        { "__address__" = "192.168.30.11:9100", "instance" = "home-assistant" },
+      ]
+      scrape_interval = "60s"
+
+      clustering {
+        enabled = true
+      }
+
+      forward_to = [prometheus.remote_write.victoria_metrics.receiver]
+    }
+
+    // SMART attributes change slowly, and samples are retained for five years.
+    prometheus.scrape "smartctl" {
+      job_name = "smartctl"
+      targets  = [
+        { "__address__" = "192.168.5.10:9633", "instance" = "nuc1" },
+        { "__address__" = "192.168.5.11:9633", "instance" = "pve2" },
+      ]
+      scrape_interval = "300s"
+      scrape_timeout  = "30s"
+
+      clustering {
+        enabled = true
+      }
+
+      forward_to = [prometheus.remote_write.victoria_metrics.receiver]
+    }
+
     // Home Assistant runs outside the cluster. Clustering makes exactly one
     // Alloy pod scrape it instead of every DaemonSet pod.
     remote.kubernetes.secret "home_assistant" {

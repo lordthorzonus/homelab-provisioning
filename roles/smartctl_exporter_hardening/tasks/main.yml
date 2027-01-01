@@ -1,0 +1,17 @@
+---
+- name: Create the smartctl_exporter drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/smartctl_exporter.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configure smartctl_exporter sandboxing
+  ansible.builtin.template:
+    src: hardening.conf.j2
+    dest: /etc/systemd/system/smartctl_exporter.service.d/hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart smartctl_exporter

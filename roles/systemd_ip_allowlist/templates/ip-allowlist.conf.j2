@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+[Service]
+IPAddressDeny=any
+IPAddressAllow=localhost
+{% for address in systemd_ip_allowlist_addresses %}
+IPAddressAllow={{ address }}
+{% endfor %}

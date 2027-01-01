@@ -1,0 +1,2 @@
+---
+systemd_ip_allowlist_addresses: "{{ metrics_scrapers }}"

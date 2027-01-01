@@ -1,0 +1,33 @@
+---
+- name: Require a nonempty allowlist for {{ systemd_ip_allowlist_service }}
+  ansible.builtin.assert:
+    that:
+      - systemd_ip_allowlist_addresses | length > 0
+    fail_msg: An empty allowlist would block every scrape.
+
+- name: Create the {{ systemd_ip_allowlist_service }} drop-in directory
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ systemd_ip_allowlist_service }}.service.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Restrict {{ systemd_ip_allowlist_service }} to allowed addresses
+  ansible.builtin.template:
+    src: ip-allowlist.conf.j2
+    dest: "/etc/systemd/system/{{ systemd_ip_allowlist_service }}.service.d/ip-allowlist.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  register: systemd_ip_allowlist_dropin
+
+# A handler would be shared between role instances, so restart the service directly.
+- name: Restart {{ systemd_ip_allowlist_service }} to apply the allowlist
+  ansible.builtin.systemd:
+    name: "{{ systemd_ip_allowlist_service }}"
+    state: restarted
+    daemon_reload: true
+  when:
+    - systemd_ip_allowlist_dropin.changed
+    - not ansible_check_mode
