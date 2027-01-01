@@ -1,4 +1,4 @@
 connect:
   credentialsName: 1password-credentials
-  credentialsKey: credentials
+  credentialsKey: 1password-credentials.json
   serviceType: ClusterIP
