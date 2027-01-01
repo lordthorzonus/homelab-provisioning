@@ -18,3 +18,5 @@ borg_backup_state_dir: /var/lib/borg-backup
 borg_backup_script: /usr/local/sbin/borg-backup
 borg_backup_log: /var/log/borg-backup.log
 borg_backup_healthchecks_enabled: true
+# node_exporter's textfile collector directory (playbooks/setup-host-monitoring.yml).
+borg_backup_metrics_dir: /var/lib/node_exporter

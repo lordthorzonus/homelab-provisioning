@@ -19,3 +19,11 @@ contactPoints:
         settings:
           url: ${HOME_ASSISTANT_HEARTBEAT_WEBHOOK_URL}
           httpMethod: POST
+      # healthchecks.io runs outside the homelab, so it notices when everything,
+      # Home Assistant included, is down.
+      - uid: healthchecks-heartbeat
+        type: webhook
+        disableResolveMessage: true
+        settings:
+          url: ${HEALTHCHECKS_HEARTBEAT_URL}
+          httpMethod: POST

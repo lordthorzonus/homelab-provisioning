@@ -9,6 +9,7 @@ state_dir={{ borg_backup_state_dir | quote }}
 passphrase_file={{ (borg_backup_config_dir + '/passphrase') | quote }}
 healthchecks_file={{ (borg_backup_config_dir + '/healthchecks-url') | quote }}
 healthchecks_enabled={{ (borg_backup_healthchecks_enabled | bool) | ternary('1', '0') }}
+metrics_file={{ (borg_backup_metrics_dir + '/borg_backup.prom') | quote }}
 interval_seconds=$(({{ borg_backup_interval_days | int }} * 86400))
 keep_last={{ borg_backup_keep_last | int }}
 compression={{ borg_backup_compression | quote }}
@@ -53,6 +54,45 @@ ping_healthchecks() {
     return 0
 }
 
+# Metrics for node_exporter's textfile collector, built from the state files so
+# every run, including "not due yet", reports the latest backup.
+write_metrics() {
+    local tmp metric file value
+    [[ -d "$(dirname "$metrics_file")" ]] || return 0
+    tmp="$metrics_file.$$"
+    {
+        echo '# HELP borg_backup_last_run_timestamp_seconds When the backup script last ran, due or not.'
+        echo '# TYPE borg_backup_last_run_timestamp_seconds gauge'
+        echo "borg_backup_last_run_timestamp_seconds $(date +%s)"
+        for metric in last_success:last-success last_prune:last-prune last_attempt:last-attempt; do
+            file="$state_dir/${metric#*:}"
+            [[ -r "$file" ]] || continue
+            value=$(cat "$file")
+            [[ "$value" =~ ^[0-9]+$ ]] || continue
+            echo "# TYPE borg_backup_${metric%%:*}_timestamp_seconds gauge"
+            echo "borg_backup_${metric%%:*}_timestamp_seconds $value"
+        done
+        # Written whole by this script; each line is already a metric.
+        if [[ -r "$state_dir/last-attempt.prom" ]]; then cat "$state_dir/last-attempt.prom"; fi
+    } > "$tmp" && chmod 0644 "$tmp" && mv "$tmp" "$metrics_file" || rm -f "$tmp"
+    return 0
+}
+
+# Records the result of a backup attempt: 0 success, 1 completed with warnings, >1 failed.
+record_attempt() {
+    local status=$1 started=$2
+    date +%s > "$state_dir/last-attempt"
+    {
+        echo '# HELP borg_backup_last_attempt_exit_code Exit status of the last backup attempt: 0 success, 1 completed with warnings, above 1 failed.'
+        echo '# TYPE borg_backup_last_attempt_exit_code gauge'
+        echo "borg_backup_last_attempt_exit_code $status"
+        echo '# TYPE borg_backup_last_attempt_duration_seconds gauge'
+        echo "borg_backup_last_attempt_duration_seconds $(( $(date +%s) - started ))"
+        if [[ -r "$state_dir/archive-stats.prom" ]]; then cat "$state_dir/archive-stats.prom"; fi
+    } > "$state_dir/last-attempt.prom.tmp"
+    mv "$state_dir/last-attempt.prom.tmp" "$state_dir/last-attempt.prom"
+}
+
 exec 9>"$state_dir/job.lock"
 if ! flock --nonblock 9; then
     log 'Another managed backup is running; skipping.'
@@ -63,12 +103,20 @@ fi
 # after taking the lock so even invalid scheduling state is reported.
 notify_on_exit=1
 backup_started=0
+backup_started_at=0
+completed_with_warnings=0
 [[ "$mode" != --prune-dry-run ]] || notify_on_exit=0
 finish() {
     local status=$?
     trap - EXIT
+    if (( backup_started == 1 )); then
+        record_attempt "$status" "$backup_started_at" || true
+    fi
+    write_metrics
     if (( notify_on_exit == 1 )); then
-        if (( status != 0 )); then
+        # Warnings mean the archive was created; only missing files are reported.
+        # They are not failures, so they don't alert. BorgBackupNotPruned catches repeats.
+        if (( status != 0 && completed_with_warnings == 0 )); then
             ping_healthchecks /fail
         elif (( backup_started == 1 )); then
             ping_healthchecks ''
@@ -95,6 +143,7 @@ fi
 
 if [[ "$mode" != --prune-dry-run ]]; then
     backup_started=1
+    backup_started_at=$now
     ping_healthchecks /start
 fi
 
@@ -113,6 +162,26 @@ for source in "${sources[@]}"; do
         exit 1
     fi
 done
+
+# Archive and repository sizes for the metrics, from Borg's JSON output.
+record_archive_stats() {
+    borg info --json "$repository::$1" > "$state_dir/archive-info.json" || return 1
+    borg info --json "$repository" > "$state_dir/repository-info.json" || return 1
+    python3 -I - "$state_dir/archive-info.json" "$state_dir/repository-info.json" > "$state_dir/archive-stats.prom.tmp" <<'PY' || return 1
+import json, sys
+archive = json.load(open(sys.argv[1]))["archives"][0]["stats"]
+repository = json.load(open(sys.argv[2]))["cache"]["stats"]
+print("# TYPE borg_backup_last_archive_original_bytes gauge")
+print(f"borg_backup_last_archive_original_bytes {archive['original_size']}")
+print("# TYPE borg_backup_last_archive_deduplicated_bytes gauge")
+print(f"borg_backup_last_archive_deduplicated_bytes {archive['deduplicated_size']}")
+print("# HELP borg_backup_repository_stored_bytes Compressed, deduplicated size of the whole repository on the backup disk.")
+print("# TYPE borg_backup_repository_stored_bytes gauge")
+print(f"borg_backup_repository_stored_bytes {repository['unique_csize']}")
+PY
+    mv "$state_dir/archive-stats.prom.tmp" "$state_dir/archive-stats.prom"
+    rm -f "$state_dir/archive-info.json" "$state_dir/repository-info.json"
+}
 
 # The secret is read by Borg, not embedded in this script or its command arguments.
 export BORG_PASSCOMMAND="/bin/cat $(printf '%q' "$passphrase_file")"
@@ -140,12 +209,15 @@ fi
 # but do not delete older restore points when any source files may be missing.
 date +%s > "$state_dir/last-success.tmp"
 mv "$state_dir/last-success.tmp" "$state_dir/last-success"
+record_archive_stats "$archive" || log 'Reading archive statistics failed; metrics keep the previous values.'
 if (( result == 1 )); then
+    completed_with_warnings=1
     log 'Backup completed with warnings; skipping prune/compact. Check the log.'
     exit 1
 fi
 
 log "Backup completed; retaining the latest $keep_last archives matching ${archive_prefix}*."
 borg prune "${prune_options[@]}" "$repository"
+date +%s > "$state_dir/last-prune"
 borg compact --verbose "$repository"
 log 'Backup, retention and compaction completed.'
