@@ -1,0 +1,31 @@
+---
+# Reading positions.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: blood-reader-web-state
+  namespace: blood-reader-web
+  annotations:
+    argocd.argoproj.io/sync-options: Delete=false
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 1Gi
+
+---
+# Small cover images and volumes while they download. Can be made again, so it needs no replicas.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: blood-reader-web-cache
+  namespace: blood-reader-web
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 3Gi

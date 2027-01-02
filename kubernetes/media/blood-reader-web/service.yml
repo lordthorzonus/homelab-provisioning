@@ -1,0 +1,14 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: blood-reader-web
+  namespace: blood-reader-web
+spec:
+  ports:
+    - port: 8083
+      protocol: TCP
+      targetPort: http
+  selector:
+    app: blood-reader-web
+  type: ClusterIP

@@ -1,0 +1,9 @@
+namespace: blood-reader-web
+resources:
+  - namespace.yml
+  - pvc.yml
+  - image-pull-secret.yml
+  - volume-site-secret.yml
+  - deployment.yml
+  - service.yml
+  - ingress.yml

@@ -1,0 +1,33 @@
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: blood-reader-web-certificate
+  namespace: blood-reader-web
+spec:
+  commonName: blood-reader-web.lan.juusoleinonen.fi
+  secretName: blood-reader-web-certificate
+  dnsNames:
+    - blood-reader-web.lan.juusoleinonen.fi
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: blood-reader-web
+  namespace: blood-reader-web
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`blood-reader-web.lan.juusoleinonen.fi`)
+      priority: 10
+      services:
+        - name: blood-reader-web
+          port: 8083
+  tls:
+    secretName: blood-reader-web-certificate

@@ -1,0 +1,105 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: blood-reader-web
+  name: blood-reader-web
+  namespace: blood-reader-web
+spec:
+  replicas: 1
+  # Two pods on the same volume could corrupt the SQLite database.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: blood-reader-web
+  template:
+    metadata:
+      labels:
+        app: blood-reader-web
+    spec:
+      nodeSelector:
+        servertype: pc
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: blood-reader-web-image-pull
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: blood-reader-web
+          image: ghcr.io/lordthorzonus/blood-reader-web:0.2.0
+          env:
+            - name: CALIBRE_LIBRARY
+              value: /books/books
+            - name: MANGA_DIR
+              # Several folders are separated by a colon.
+              value: /books/manga/english:/books/manga/japanese
+            - name: COMICS_DIR
+              value: /books/comics
+            - name: MOKURO_DIR
+              value: /books/manga/mokuro
+            - name: VOLUME_SITE
+              valueFrom:
+                secretKeyRef:
+                  name: blood-reader-web
+                  key: volume_site
+                  # Without it only adding volumes is off.
+                  optional: true
+          ports:
+            - containerPort: 8083
+              name: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              # Normal use stays under 50 MiB. The first start needs more, because it makes every cover image.
+              memory: 1Gi
+          volumeMounts:
+            - mountPath: /state
+              name: state
+            - mountPath: /cache
+              name: cache
+            - mountPath: /books
+              name: books
+              readOnly: true
+            # The only folder of books that the app may write to.
+            - mountPath: /mokuro-added
+              name: mokuro-added
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: blood-reader-web-state
+        - name: cache
+          persistentVolumeClaim:
+            claimName: blood-reader-web-cache
+        - name: books
+          nfs:
+            server: 192.168.5.11
+            path: /tank/media/library/books
+            readOnly: true
+        - name: mokuro-added
+          nfs:
+            server: 192.168.5.11
+            path: /tank/media/library/books/manga/mokuro-added
