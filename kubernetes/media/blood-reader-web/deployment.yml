@@ -32,7 +32,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: blood-reader-web
-          image: ghcr.io/lordthorzonus/blood-reader-web:0.2.0
+          image: ghcr.io/lordthorzonus/blood-reader-web:0.2.1
           env:
             - name: CALIBRE_LIBRARY
               value: /books/books
